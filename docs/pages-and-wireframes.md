@@ -248,7 +248,7 @@ NURSE              Nurse             —                            [Open]
 
 | Reply | Screen |
 |---|---|
-| 201 | "Role <NAME> created.", form cleared, list refreshed |
+| 201 | "Role <NAME> created.", form cleared, list refreshed; the note goes as soon as anything is typed again |
 | 409 `DUPLICATE_ROLE_NAME` | Under Name (taken by a role, or by a permission set in the gateway) |
 | 502 | The role **is** saved and listed; `SyncFailedBanner` with **Re-sync**; Re-sync 204 → "✓ Synced". The 502 carries no id, so the page finds the new role by its name among all roles; the button appears once it is found. A Re-sync that fails again shows its own message |
 

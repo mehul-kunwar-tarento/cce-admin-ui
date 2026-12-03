@@ -79,6 +79,19 @@ describe('CreateRoleForm', () => {
     expect(displayNameBox()).toHaveValue('');
   });
 
+  test('success note goes away when typing again', async () => {
+    server.use(roleCreated());
+    const user = userEvent.setup();
+    renderWithProviders(<CreateRoleForm />);
+
+    await fillAndCreate('nurse', 'Nurse');
+    expect(await screen.findByText('Role NURSE created.')).toBeInTheDocument();
+
+    await user.type(nameBox(), '1');
+
+    expect(screen.queryByText('Role NURSE created.')).not.toBeInTheDocument();
+  });
+
   test('invalid name not sent', async () => {
     const recorded = recordRequests('post', '*/admin/v1/roles');
     server.use(recorded.handler);

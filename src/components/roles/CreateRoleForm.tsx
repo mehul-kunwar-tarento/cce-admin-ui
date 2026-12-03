@@ -63,6 +63,12 @@ export function CreateRoleForm() {
     setFormError(error);
   }
 
+  // Typing in any box reaches the form; an old "Role X created." would read as if the new
+  // entry was saved too
+  function clearCreatedNote() {
+    setCreatedName(null);
+  }
+
   // Letters become capitals as they are typed
   const nameField = form.register('name');
   function typeInCapitals(event: ChangeEvent<HTMLInputElement>) {
@@ -73,7 +79,12 @@ export function CreateRoleForm() {
   return (
     <div className="rounded-md border border-gray-200 bg-white p-4">
       <h2 className="text-base font-semibold text-gray-900">New role</h2>
-      <form onSubmit={form.handleSubmit(create)} noValidate className="mt-3 space-y-3">
+      <form
+        onSubmit={form.handleSubmit(create)}
+        onChange={clearCreatedNote}
+        noValidate
+        className="mt-3 space-y-3"
+      >
         <div>
           <div className="flex items-center gap-1">
             <label htmlFor="role-name" className={LABEL}>
