@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { App } from './App';
 import { initAuth } from './auth/keycloak';
 import { readConfig } from './config';
@@ -57,12 +57,12 @@ export async function start(
     return;
   }
 
+  // A router that hears of every move before it happens, so a page can ask before it is left
+  const router = createBrowserRouter([{ path: '*', element: <App /> }]);
   root.render(
     <StrictMode>
       <QueryClientProvider client={createQueryClient()}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </StrictMode>,
   );
