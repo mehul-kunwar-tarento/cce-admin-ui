@@ -215,7 +215,7 @@ not call `/me/menus` (that endpoint is for `cce-insights-ui`'s sidebar).
 - Every 60 s the token is refreshed if it expires within 70 s; if the refresh fails, the user is sent to log in again.
 - **Sign out** ends the Keycloak session and returns to the login page.
 - If Keycloak can't be reached, a "Login failed" page with Retry is shown. The app is never shown without a login, and there is no setting or token that skips it.
-- Keycloak's address must be the same name the service and gateway expect (`http://localhost:8180` locally, not `127.0.0.1`), or the token is refused with 401.
+- Open the app as `http://localhost:3002`, not `127.0.0.1:3002`: the `cce-admin-ui` client accepts only logins that return to `http://localhost:3002/*`.
 
 ---
 

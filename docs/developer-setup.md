@@ -25,7 +25,7 @@ The app always goes through the gateway, so everything below must be running. Or
 **Keycloak client and mail, once:** the realm file contains the browser client `cce-admin-ui` and
 the mail settings for Mailpit, but Keycloak reads that file only when the realm is new. On a
 Keycloak that was already running, run the commands in `cce-admin-service`'s README ("Local
-environment") once. *(confirmed when built)*
+environment"), i.e. `./local/setup-admin-ui.sh`, once.
 
 **Emails** (password reset) never leave the machine: open `http://localhost:8025` to read them.
 
@@ -43,7 +43,8 @@ cp .env.example .env.local      # .env.local is never committed
 | `VITE_API_BASE_URL` | empty | (empty: the Vite proxy) |
 
 Settings are read when the app is built or the dev server starts; restart `npm run dev` after a
-change. Use `localhost`, not `127.0.0.1`, in the Keycloak URL.
+change. Open the app as `http://localhost:3002` (not `127.0.0.1:3002`): Keycloak accepts logins
+that return only there.
 
 The dev server forwards `/admin/v1/*` to the gateway on `http://localhost:8095` (`vite.config.ts`).
 
@@ -106,8 +107,7 @@ ESLint 9 with Vite's React + TypeScript rules, plus `no-ternary`: write an `if` 
 | Symptom | Cause |
 |---|---|
 | "Could not reach the server. Is the gateway running?" | The gateway on 8095 is not running (step 4) |
-| Keycloak says "Invalid parameter: redirect_uri" | The `cce-admin-ui` client is missing in Keycloak (see "Keycloak client and mail, once") |
-| Logged in, but every call gives 401 | The app reached Keycloak as `127.0.0.1`; use `http://localhost:8180` |
+| Keycloak says "Invalid parameter: redirect_uri" | The app was opened as `127.0.0.1:3002` (use `localhost:3002`), or the `cce-admin-ui` client is missing in Keycloak (see "Keycloak client and mail, once") |
 | `npm run dev`: "Port 3002 is already in use" | Another process holds 3002 |
 | Creating a role or saving permissions shows "Gateway not reachable" | The service's `GATEWAY_BASE_URL` does not point at the running gateway |
 | Reset password shows a 502 | Mailpit is not running, or Keycloak's mail settings were not added |
