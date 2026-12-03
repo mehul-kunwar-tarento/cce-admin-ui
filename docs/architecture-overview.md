@@ -87,7 +87,7 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 |---|---|
 | `src/auth/` | `keycloak.ts`: login, token refresh, sign out |
 | `src/api/` | `client.ts`, `types.ts`, and `me.ts`, `users.ts`, `roles.ts`, `roleMenus.ts`, `rolePermissions.ts`, `menus.ts` |
-| `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useMenuTree`; `savedSomething.ts`; the users and permissions hooks *(names confirmed when built)* |
+| `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useRolePermissions.ts` (`useRolePermissions`, `useSavePermissions`); `useMenuTree`; `savedSomething.ts`; the users hooks *(names confirmed when built)* |
 | `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts` |
 | `src/components/layout/` | `Sidebar`, `Header`, `Layout` |
 | `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog`, `UnsavedChangesGuard`, `FieldError`, `FormError`; `formStyles.ts` (shared class names) |
@@ -123,7 +123,7 @@ App
         ├── RolesPage                CreateRoleForm · roles table · Pagination
         ├── RoleDetailPage           RoleDetailsForm · DeleteRoleBox · tabs:
         │                              Menus → RoleMenusTree
-        │                              Permissions → PermissionsTable
+        │                              Permissions → RolePermissionsTab → PermissionsTable
         └── MenusPage                MenuForm · MenuTree
 ```
 
@@ -171,6 +171,8 @@ Save; the request body is never a list of changes.
 | What the user is typing | React Hook Form, per form |
 | Filters and page of the Users list, page of the Roles list | The page address (`/users?status=ACTIVE&page=2`, `/roles?page=2`), so refresh and Back keep them |
 | Ticked menus on the Menus tab | Component state (a `Set`), compared with what was loaded to turn Save on or off |
+| Rows on the Permissions tab | React Hook Form (a list of rows), compared with what was loaded the way the server compares (trimmed, blank as none, a repeated method + pattern counted once, order ignored) to turn Save on or off |
+| When the Permissions table starts again from the server | A counter in the tab that goes up after a save (200 or 502), once the rows have been read again. Any other read (e.g. when the network comes back) leaves the table and its unsaved edits alone |
 | A note after deleting a role | The router's navigation state, kept by the browser with that history entry |
 | The token | keycloak-js, in memory |
 
@@ -181,8 +183,8 @@ Save; the request body is never a list of changes.
 
 ### Query keys
 
-`['me']`, the roles keys, `['role', id]`, `['role', id, 'menus']` and `['menus']` are built as listed; the
-users keys and `['role', id, 'permissions']` are *(confirmed when built)*.
+`['me']`, the roles keys, `['role', id]`, `['role', id, 'menus']`, `['role', id, 'permissions']` and
+`['menus']` are built as listed; the users keys are *(confirmed when built)*.
 
 | Key | Data | Refreshed after |
 |---|---|---|
@@ -192,7 +194,7 @@ users keys and `['role', id, 'permissions']` are *(confirmed when built)*.
 | `['roles', page]`, `['roles', 'all']` | roles | role create, edit, delete |
 | `['role', id]` | one role | its edit (refreshed alone: unsaved ticks on its tabs are kept) |
 | `['role', id, 'menus']` | a role's menus | its menus save |
-| `['role', id, 'permissions']` | a role's permissions | its permissions save |
+| `['role', id, 'permissions']` | a role's permissions | its permissions save, also after a 502 (the rows are saved) |
 | `['menus']` | the catalog tree | menu add, edit, (de)activate |
 
 ---

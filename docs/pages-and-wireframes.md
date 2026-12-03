@@ -326,6 +326,7 @@ Menus for FACILITY_ADMIN — what this role's users see in insights-ui
 
 ### Wireframe
 ```
+Permissions for FACILITY_ADMIN — which APIs this role's users may call; the gateway enforces it.
 Every role must keep a GET row that opens /admin/v1/me/menus, e.g. GET /admin/v1/me/**
 (new roles get this automatically).
 
@@ -339,12 +340,15 @@ Every role must keep a GET row that opens /admin/v1/me/menus, e.g. GET /admin/v1
 
 ### Behaviour
 - Method is one of GET, POST, PUT, PATCH, DELETE. Pattern starts with `/`, at most 512; category at most 255.
-- A second row with the same method and pattern is marked "Duplicate of row <n>: only the first is saved."
-- Save is disabled while the rows equal what was loaded (order does not count) and when the list is empty ("Add at least one row"). Save sends every row; the table is locked while saving.
-- 200 → "✓ Saved and synced." and the rows reload (new ids). 400 → the server's message; edits stay. 502 → the rows are saved; banner with Re-sync.
-- Re-sync is always there and asks nothing; "Syncing…" → "✓ Synced." or the banner. With unsaved edits its tooltip says "Syncs the saved permissions, not your unsaved edits."
+- A second row with the same method and pattern is marked amber: "Duplicate of row <n>: only the first is saved."
+- Save is disabled while the rows would save nothing new, compared the way the server compares: values trimmed, a blank description or category as none, a repeated method + pattern counted once (the first wins), order ignored. So reordering, or adding only a duplicate, keeps Save off. It is also off when the list is empty ("Add at least one row").
+- Save sends every row, cleaned. While saving, the table is locked and grey and the button says "Saving…"; Re-sync waits too.
+- 200 → "✓ Saved and synced." and the rows reload (new ids). 400 (e.g. the `/me/menus` row removed) → the server's message above the table; edits stay. 502 → the rows are saved, so they reload; the banner shows the server's message with its own Re-sync.
+- Re-sync sits next to Save and is always there, also for a system role; it asks nothing. "Syncing…" → "✓ Synced." or the banner. A sync saves nothing, so unsaved edits stay; while there are any, its tooltip says "Syncs the saved permissions, not your unsaved edits."
+- Editing a row clears "✓ Saved and synced." and "✓ Synced."; the banner and a server error stay until the next Save or Re-sync.
 - No sync badge when the tab opens: the server keeps no sync state, so only the last Save or Re-sync in this visit is shown.
-- System role: rows read-only, Re-sync still works.
+- System role: rows locked and grey, no "+ Add row", ✕ or Save; Re-sync still works. Every box shows its whole text as a tooltip, since a locked box can't be clicked into.
+- Unsaved edits ask before leaving the tab or the page (see Role detail).
 
 ---
 
