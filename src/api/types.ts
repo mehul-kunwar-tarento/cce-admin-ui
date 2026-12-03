@@ -16,3 +16,57 @@ export interface Me {
   roles: string[]; // role names, A→Z
   facilityScope: string | null;
 }
+
+// A role, from GET /roles and GET /roles/{id}
+export interface Role {
+  id: string;
+  name: string; // capitals, never changes
+  displayName: string;
+  description: string | null;
+  isSystem: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateRoleRequest {
+  name: string;
+  displayName: string;
+  description?: string;
+}
+
+// The whole editable part; a null description clears it
+export interface UpdateRoleRequest {
+  displayName: string;
+  description: string | null;
+}
+
+export type MenuType = 'NAV' | 'DETAIL';
+
+// One of a role's menus, from GET /roles/{id}/menus
+export interface RoleMenuItem {
+  id: string;
+  key: string;
+  label: string;
+  type: MenuType;
+  parentId: string | null;
+}
+
+// The answer to saving a role's menus
+export interface RoleMenusResult {
+  menus: RoleMenuItem[];
+  warnings: string[]; // e.g. a DETAIL given without its NAV
+}
+
+// A node of the menu catalog from GET /menus, inactive menus included
+export interface MenuItem {
+  id: string;
+  key: string;
+  label: string;
+  path: string;
+  icon: string | null;
+  type: MenuType;
+  parentId: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  children: MenuItem[]; // a NAV's DETAIL menus; [] for a DETAIL
+}
