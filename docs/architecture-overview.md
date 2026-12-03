@@ -1,0 +1,237 @@
+# Architecture Overview
+
+The admin console for CCE v2. A platform administrator uses it to create users, define roles,
+choose each role's menus (the screens of `cce-insights-ui`) and API permissions, and assign
+roles to users. It is a React single-page app; all data comes from `cce-admin-service`
+through `gateway-service`.
+
+Marks like *(confirmed when built)* show design values that are checked and filled in when that
+part is built.
+
+## Table of Contents
+1. [System Context](#1-system-context)
+2. [Technology Stack](#2-technology-stack)
+3. [Application Architecture](#3-application-architecture)
+4. [Pages and Components](#4-pages-and-components)
+5. [Data Flow](#5-data-flow)
+6. [State](#6-state)
+7. [Routing](#7-routing)
+8. [Login](#8-login)
+9. [Error Handling](#9-error-handling)
+
+---
+
+## 1. System Context
+
+```
+                 1. login (Authorization Code + PKCE)
+ Browser ──────────────────────────────────────────────► Keycloak (:8180, realm cce)
+   │                                                     client cce-admin-ui
+   │ 2. /admin/v1/...  (Bearer token)
+   ▼
+ cce-admin-ui (:3002) ── proxy ──► gateway-service ──► cce-admin-service (:8085)
+   locally: Vite dev server         locally :8095        └─► PostgreSQL, Keycloak Admin API
+   on servers: Caddy                checks the token
+                                    and the role's api_permissions
+```
+
+| Rule | Why |
+|---|---|
+| The browser talks only to Keycloak (to log in) and to its own address | Every API call is `/admin/v1/...` on the app's own address; a proxy forwards it. No CORS setup is needed anywhere |
+| Every API call goes through the gateway, also locally | The gateway decides which role may call which URL. Going around it would hide the 403s a user really gets |
+| The app never calls Keycloak's admin API, the database or the service directly | Creating users, giving roles and syncing permissions are requests to the service, which does the Keycloak and gateway work |
+| The app's own sidebar is fixed (Users, Roles, Menus) | Anyone in the realm can log in; what they can do is decided by the gateway, and a screen they may not use shows a "no permission" note |
+
+**Locally** the whole chain runs on one machine: Postgres (5434), Keycloak (8180) and Mailpit
+(8025, catches emails) from the backend's docker compose, the service (8085), the gateway (8095)
+and `npm run dev` (3002). See [developer-setup.md](developer-setup.md).
+
+---
+
+## 2. Technology Stack
+
+| Concern | Choice |
+|---|---|
+| Core | React 18, TypeScript 5, Vite 6, React Router 7 |
+| Server data | TanStack Query 5 (cache, refresh after saves; no optimistic updates) |
+| Login | keycloak-js 26, Authorization Code + PKCE (S256) |
+| HTTP | Own small wrapper over `fetch` in `src/api/client.ts` |
+| UI | Tailwind CSS 4, Heroicons 2, date-fns 4, TanStack Table 8 |
+| Forms | React Hook Form 7 + Zod 4 |
+| Tests | Vitest 4 + Testing Library + MSW (a fake API) |
+| Lint | ESLint 9 (React + TypeScript rules, no ternary operators) |
+| Image | `node:24-alpine` build → `caddy:2-alpine` serves the files on 3002 |
+
+### Why these versions
+- **Node 24:** Node 20 has been end-of-life since April 2026; `cce-insights-ui` already uses 24.
+- **Zod 4:** every Zod 3 version has a high-severity advisory (GHSA-mrhx-c7xc-m3w5), fixed only in 4.
+- **Vitest 4:** Vitest 2 has two moderate advisories in its test runner, fixed in 4.1.11.
+
+---
+
+## 3. Application Architecture
+
+```
+pages/        one file per screen; uses hooks and components, never fetch
+  │
+components/   pieces of screen (layout, shared notices, forms, tables)
+  │
+hooks/        one TanStack Query hook per api function (reads and saves)
+  │
+api/          one module per resource; every call goes through client.ts
+  │
+client.ts     adds the token, unwraps the reply, turns every failure into ApiError
+```
+
+| Folder | Holds |
+|---|---|
+| `src/auth/` | `keycloak.ts`: login, token refresh, sign out |
+| `src/api/` | `client.ts`, `types.ts`, and `me.ts`, `users.ts`, `roles.ts`, `roleMenus.ts`, `rolePermissions.ts`, `menus.ts` |
+| `src/hooks/` | `useMe`, `useUsers`, `useRoles`, `useAllRoles`, … *(names confirmed when built)* |
+| `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts` |
+| `src/components/layout/` | `Sidebar`, `Header`, `Layout` |
+| `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog` |
+| `src/components/users/`, `roles/`, `menus/` | The pieces of each area's screens |
+| `src/pages/` | `UsersPage`, `NewUserPage`, `UserPage`, `RolesPage`, `RoleDetailPage`, `MenusPage`, `LoginFailed` |
+| `src/context/` | Shared React context, if a screen needs it |
+| `src/config.ts` | The four settings, read when the app is built |
+| `src/test/` | Test setup, the MSW server and its handlers |
+
+### Layer responsibilities
+- **Pages** decide what to show. They never import from `api/` and never call `fetch`.
+- **Hooks** know which api function to call, under which cache key, and which keys to refresh after a save.
+- **api modules** know the URL, the method and the body shape of each endpoint.
+- **client.ts** knows HTTP: headers, the reply envelope, error bodies.
+
+---
+
+## 4. Pages and Components
+
+```
+App
+├── LoginFailed                      (shown instead of the app when Keycloak can't be reached)
+└── Layout
+    ├── Sidebar                      Users · Roles · Menus (fixed)
+    ├── Header                       username · roles · Sign out
+    └── <page>
+        ├── UsersPage                UserFilters · UsersTable · UserRowActions · Pagination
+        ├── NewUserPage              create form · RolePicker
+        ├── UserPage                 ProfileBox · UserRolesBox · StatusBox · PasswordBox
+        ├── RolesPage                CreateRoleForm · roles table · Pagination
+        ├── RoleDetailPage           RoleDetailsForm · DeleteRoleBox · tabs:
+        │                              Menus → RoleMenusTree
+        │                              Permissions → PermissionsTable
+        └── MenusPage                MenuForm · MenuTree
+```
+
+Every page wraps its data in `QueryState`, which shows the spinner while loading, the right
+notice for an error, or the content. Details per page: [pages-and-wireframes.md](pages-and-wireframes.md).
+
+---
+
+## 5. Data Flow
+
+### 5.1 A request
+```
+page → hook → api module → client.ts
+  → fetch /admin/v1/<path>  with Authorization: Bearer <token>, Accept: application/json
+  → (proxy) → gateway: token valid? role allowed this method + path?
+      no  → gateway's own 401 / 403 body
+      yes → service: token valid? caller an ACTIVE local user? then the work
+  ← reply
+client.ts: {data} → data · {data, pagination} → page · 204 → done · any error → ApiError
+hook: caches the data under its key
+page: shows it (or the notice for the error)
+```
+
+### 5.2 A save
+1. The button is disabled and shows its pending text ("Saving…"). Nothing on screen changes yet.
+2. The server answers.
+3. Success: the hook refreshes the cache keys the save affects (e.g. a role's menus, the users list), and the page shows the fresh data and a short success message.
+4. Failure: the message shows next to what failed; what the user typed stays.
+
+Writes can reach Keycloak and the gateway and fail halfway, so the screen always waits for the
+server; it never shows a change before the server confirms it.
+
+### 5.3 Full-set saves
+A role's menus, a role's permissions and a user's roles are always sent as the **complete new
+set**. The page compares the current selection with what it loaded only to enable or disable
+Save; the request body is never a list of changes.
+
+---
+
+## 6. State
+
+| What | Where |
+|---|---|
+| Data from the server | TanStack Query cache |
+| What the user is typing | React Hook Form, per form |
+| Filters and page of the Users list | The page address (`/users?status=ACTIVE&page=2`), so refresh and Back keep them |
+| The token | keycloak-js, in memory |
+
+### Query settings
+- Data counts as fresh for 30 s; switching browser tabs does not reload it.
+- A failed read is not retried when the error is a 4xx (a 403 or 404 won't change on retry).
+- Saves are never retried automatically.
+
+### Query keys *(confirmed when built)*
+
+| Key | Data | Refreshed after |
+|---|---|---|
+| `['me']` | the caller | — |
+| `['users', filters]` | a users page | any user save |
+| `['user', id]` | one user | that user's saves |
+| `['roles', page]`, `['roles', 'all']` | roles | role create, edit, delete |
+| `['role', id]` | one role | its edit |
+| `['role', id, 'menus']` | a role's menus | its menus save |
+| `['role', id, 'permissions']` | a role's permissions | its permissions save |
+| `['menus']` | the catalog tree | menu add, edit, (de)activate |
+
+---
+
+## 7. Routing
+
+| Path | Page |
+|---|---|
+| `/` | goes to `/users` |
+| `/users` | Users list |
+| `/users/new` | New user |
+| `/users/:id` | User page |
+| `/roles` | Roles list with create |
+| `/roles/:id` | Role detail, Menus tab |
+| `/roles/:id/permissions` | Role detail, Permissions tab |
+| `/menus` | Menus catalog |
+
+Each tab has its own address, so refresh, Back and shared links open the right tab. Leaving a
+tab or page with unsaved changes asks first. The sidebar is the same for every user and does
+not call `/me/menus` (that endpoint is for `cce-insights-ui`'s sidebar).
+
+---
+
+## 8. Login
+
+- Before anything renders, keycloak-js sends the browser to Keycloak's own login page (realm `cce`, client `cce-admin-ui`, Authorization Code + PKCE with S256). The app never sees the password.
+- Back from Keycloak, the app has a token and renders.
+- Every 60 s the token is refreshed if it expires within 70 s; if the refresh fails, the user is sent to log in again.
+- **Sign out** ends the Keycloak session and returns to the login page.
+- If Keycloak can't be reached, a "Login failed" page with Retry is shown. The app is never shown without a login, and there is no setting or token that skips it.
+- Open the app as `http://localhost:3002`, not `127.0.0.1:3002`: the `cce-admin-ui` client accepts only logins that return to `http://localhost:3002/*`.
+
+---
+
+## 9. Error Handling
+
+Every failure becomes one `ApiError {status, code, message}` in `client.ts`; screens decide
+what to show from `code`. Details: [api-integration.md §5](api-integration.md#5-error-codes-on-screen).
+
+| Code | Shown as |
+|---|---|
+| `FORBIDDEN` | An inline note on the screen that made the call: "You don't have permission to … Ask an administrator if you need access." Never a full-page error |
+| `KEYCLOAK_SYNC_FAILED` (502) | The amber `SyncFailedBanner`: heading "Keycloak or gateway step failed", the server's message word for word (it says what was saved and what to do), and a Re-sync button where a re-sync helps |
+| `EMAIL_IN_USE`, `USERNAME_IN_USE`, `DUPLICATE_ROLE_NAME`, `DUPLICATE_MENU_KEY` | Under the form field it belongs to |
+| `VALIDATION_ERROR` and other 4xx | At the top of the form, the server's message |
+| `NETWORK_ERROR` | "Could not reach the server. Is the gateway running?" |
+| `INTERNAL_ERROR` | The server's message, which carries a reference id to give to the team |
+
+The header copes with its own errors: if `/me` fails, it shows the username from the token and a
+short note, and the rest of the app keeps working.

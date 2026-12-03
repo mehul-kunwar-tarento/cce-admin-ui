@@ -1,0 +1,366 @@
+# UI Pages & Wireframes
+
+Every screen of the admin console: what it is for, its address, the API calls it makes, a
+wireframe, and what each button and message does. Types and endpoints: [api-integration.md](api-integration.md).
+
+Rules that hold on every screen:
+- A save button is disabled and shows "Saving…" until the server answers; nothing changes on screen before that.
+- A 403 shows the inline note "You don't have permission to <action>. Ask an administrator if you need access." in place of the content.
+- A 502 `KEYCLOAK_SYNC_FAILED` shows the amber `SyncFailedBanner` with the server's message.
+- Messages from the server are shown as sent.
+
+## Table of Contents
+1. [Shell: sidebar and header](#1-shell-sidebar-and-header)
+2. [Login failed](#2-login-failed)
+3. [Users list](#3-users-list)
+4. [New user](#4-new-user)
+5. [User page](#5-user-page)
+6. [Roles list](#6-roles-list)
+7. [Role detail](#7-role-detail)
+8. [Role detail: Menus tab](#8-role-detail-menus-tab)
+9. [Role detail: Permissions tab](#9-role-detail-permissions-tab)
+10. [Menus catalog](#10-menus-catalog)
+
+---
+
+## 1. Shell: sidebar and header
+
+### APIs used
+- `GET /me` (header)
+
+### Wireframe
+```
+┌──────────────┬───────────────────────────────────────────────────────────────┐
+│ CCE Admin    │                          superadmin · SUPER_ADMIN  [Sign out] │
+│              ├───────────────────────────────────────────────────────────────┤
+│ ▶ Users      │                                                               │
+│   Roles      │   <page>                                                      │
+│   Menus      │                                                               │
+└──────────────┴───────────────────────────────────────────────────────────────┘
+```
+
+### Behaviour
+- The sidebar is the same for every user and needs no API call.
+- Header from `/me`: `username · ROLE_A, ROLE_B`.
+- `/me` refused by the gateway (403): the username from the token and "Roles not available (no permission for /admin/v1/me)". Any other failure: the username from the token and "Profile could not be loaded". The rest of the app works either way. A role saved before `GET /admin/v1/me/**` became the default may lack it; give it that row on its Permissions tab.
+- Sign out ends the Keycloak session.
+
+---
+
+## 2. Login failed
+
+Shown instead of the app when Keycloak can't be reached during start-up.
+```
+┌──────────────────────────────────────────┐
+│  Login failed                            │
+│  Could not reach the login server.       │
+│                               [Retry]    │
+└──────────────────────────────────────────┘
+```
+
+---
+
+## 3. Users list
+
+`/users` · *Who can sign in, and with which roles.*
+
+### APIs used
+- `GET /users?page&pageSize=20&q&status&roleId&facilityScope`
+- `GET /roles` (every page, for the Role filter)
+- `PATCH /users/{id}/status`, `POST /users/{id}/reset-password` (row buttons)
+- `GET /me` (to know the caller's own row)
+
+### Wireframe
+```
+Users                                                                  [ + New user ]
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ Search [name or email ] [Search]  Status [All ▾]  Role [All ▾]                  │
+│ Facility scope (exact) [e.g. KE-002]                                            │
+├────────────┬──────────────────────┬──────────┬──────────┬──────────┬─────────────────┬──────────────────────────────────┤
+│ Username   │ Email                │ Status   │ Roles    │ Facility │ Last login      │                                  │
+├────────────┼──────────────────────┼──────────┼──────────┼──────────┼─────────────────┼──────────────────────────────────┤
+│ superadmin │ superadmin@cce.local │ ACTIVE   │ SUPER_.. │ —        │ 2 Dec 2026, 10:05│ [View] [Deactivate ⓘ] [Reset password] │
+│ alice      │ alice@example.org    │ ACTIVE   │ DOCTOR   │ KE-002   │ Not recorded    │ [View] [Deactivate]   [Reset password] │
+│ bob        │ bob@example.org      │ INACTIVE │ NURSE    │ —        │ Not recorded    │ [View] [Activate]     [Reset password ⓘ] │
+└────────────┴──────────────────────┴──────────┴──────────┴──────────┴─────────────────┴──────────────────────────────────┘
+                                                                   ‹ Prev  Page 1 of 1  Next ›
+```
+
+### Filters
+| Filter | Sent as | Applies |
+|---|---|---|
+| Search | `q` (contains, in username, first and last name, email) | on Enter or Search |
+| Status | `status` | when picked |
+| Role | `roleId` (every role is listed) | when picked |
+| Facility scope (exact) | `facilityScope`, trimmed; left out when empty | on Enter or Search |
+
+Any filter change goes back to page 1. Filters and page are kept in the address. No match:
+"No users match these filters."
+
+### Last login
+A time such as `2 Dec 2026, 11:20` in the browser's time zone, the full time on hover. Empty
+(`null`) shows grey "Not recorded", with the tooltip "Recorded only when the user signs in and
+reaches the admin service. Users of other consoles show this until those consoles call the admin
+service." It is the most recent login, including the current one.
+
+### Row buttons
+| Button | When | Does |
+|---|---|---|
+| View | always | opens `/users/:id` |
+| Deactivate | ACTIVE | asks "Deactivate <username>? They will be logged out of every console and cannot log in until activated again." then `PATCH {status:"INACTIVE"}`. Disabled on the caller's own row: "You can't change your own status." |
+| Activate | INACTIVE or LOCKED | `PATCH {status:"ACTIVE"}`, no question |
+| Reset password | ACTIVE (otherwise disabled: "Activate the user first.") | `POST …/reset-password`; 204 → "Password reset email sent to <email>." |
+
+Row messages show in a box above the table, naming the user.
+
+---
+
+## 4. New user
+
+`/users/new`
+
+### APIs used
+- `GET /roles` (every page, for the role checkboxes)
+- `POST /users`
+
+### Wireframe
+```
+← Users
+New user
+  Username *        [__________]   3–255 characters. Saved in lowercase. Can never be changed.
+  Email *           [__________]   Saved in lowercase.
+  First name *      [__________]
+  Last name *       [__________]
+  Facility scope    [__________]   optional, e.g. KE-002
+  Roles *           ☐ DOCTOR   ☐ FACILITY_ADMIN   ☐ NURSE   ☐ SUPER_ADMIN 🔒
+                    (at least one)
+                                                        [Cancel]  [Create user]
+```
+
+### Behaviour
+- No password field: Keycloak's account is created without one, and the user sets it from the reset email.
+- The browser checks: required fields, email format, username 3–255, names and email at most 255, at least one role.
+- One submit creates the Keycloak account, gives the roles and saves the user.
+
+| Reply | Screen |
+|---|---|
+| 201 | The user's page, with "User created. They have no password yet: use Reset password to send them the set-password email." |
+| 409 `EMAIL_IN_USE` | Under Email, the server's message |
+| 409 `USERNAME_IN_USE` | Under Username, the server's message |
+| 400 | Top of the form, the server's message |
+| 502 | `SyncFailedBanner` without a button: the message says nothing was created, or that an operator must remove a leftover Keycloak account |
+
+---
+
+## 5. User page
+
+`/users/:id`
+
+### APIs used
+- `GET /users/{id}`, `GET /roles` (every page), `GET /me`
+- `PUT /users/{id}`, `PUT /users/{id}/roles`, `PATCH /users/{id}/status`, `POST /users/{id}/reset-password`
+
+### Wireframe
+```
+← Users
+alice                                     ACTIVE   Created 19 Nov 2026 · Last login: Not recorded
+
+┌ Profile ───────────────────────────────────────────────────────────────┐
+│ Username      alice          (can't be changed)                        │
+│ First name *  [Alice      ]   Last name * [Otieno     ]                │
+│ Email *       [alice@example.org]                                      │
+│ Facility scope [KE-002]                                                │
+│                                                           [Save profile]│
+└────────────────────────────────────────────────────────────────────────┘
+┌ Roles ─────────────────────────────────────────────────────────────────┐
+│ ☑ DOCTOR   ☐ FACILITY_ADMIN   ☐ NURSE   ☐ SUPER_ADMIN 🔒               │
+│                                                             [Save roles]│
+└────────────────────────────────────────────────────────────────────────┘
+┌ Status ────────────────────────────────────────────────────────────────┐
+│ (•) ACTIVE   ( ) INACTIVE   ( ) LOCKED                                 │
+│ INACTIVE and LOCKED both close the Keycloak account; only the label    │
+│ differs.                                                  [Save status]│
+└────────────────────────────────────────────────────────────────────────┘
+┌ Password ──────────────────────────────────────────────────────────────┐
+│ Sends Keycloak's set-password email to alice@example.org.              │
+│                                                   [Send reset email]   │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### Behaviour
+- Each box has its own Save, its own "Saving…" and its own messages. Saving one box keeps unsaved edits in the others.
+- **Profile:** sends the whole profile; Save is disabled until something changes. Email taken → under Email.
+- **Roles:** sends the full set, at least one. On the caller's own page the box is read-only: "You can't change your own roles."
+- **Status:** asks before closing the account (to INACTIVE or LOCKED). On the caller's own page read-only: "You can't change your own status."
+- **Password:** only for ACTIVE users.
+- Success → "Saved." and the user reloads. 502 → `SyncFailedBanner` in that box (the message says not changed, or only partly applied and an operator must fix it).
+- Unknown id → "No user with id <id>." and a link back.
+
+---
+
+## 6. Roles list
+
+`/roles` · *Who can do what.*
+
+### APIs used
+- `GET /roles?page&pageSize=20`
+- `POST /roles`, `POST /roles/{id}/sync` (after a failed sync on create)
+
+### Wireframe
+```
+Roles
+┌ New role ─────────────────────────────────────────────────────────────────┐
+│ Name *         [FACILITY_ADMIN]  ⚠ The name can never be changed. It is   │
+│                                    used in Keycloak and the gateway.      │
+│ Display name * [Facility admin]                                           │
+│ Description    [Runs one facility]                       [Create role]    │
+└───────────────────────────────────────────────────────────────────────────┘
+Name               Display name      Description
+SUPER_ADMIN 🔒     Super admin       System role                  [Open]
+DOCTOR             Doctor            —                            [Open]
+NURSE              Nurse             —                            [Open]
+                                                     ‹ Prev  1  Next ›
+```
+
+### Behaviour
+- Name is turned into capitals as it is typed; the browser checks `^[A-Z][A-Z0-9_]*$`, at most 100.
+- Every new role gets one permission from the server, `GET /admin/v1/me/**` (opens `/me` and `/me/menus`).
+
+| Reply | Screen |
+|---|---|
+| 201 | "Role <NAME> created.", form cleared, list refreshed |
+| 409 `DUPLICATE_ROLE_NAME` | Under Name (taken by a role, or by a permission set in the gateway) |
+| 502 | The role **is** saved and listed; `SyncFailedBanner` with **Re-sync**; Re-sync 204 → "✓ Synced" |
+
+---
+
+## 7. Role detail
+
+`/roles/:id` (Menus tab) · `/roles/:id/permissions` (Permissions tab)
+
+### APIs used
+- `GET /roles/{id}`, `PUT /roles/{id}`, `DELETE /roles/{id}`
+
+### Wireframe
+```
+← Roles
+FACILITY_ADMIN                                        (name can't be changed)
+┌ Details ──────────────────────────────────────────────────────────────┐
+│ Display name * [Facility admin        ]                               │
+│ Description    [Runs one facility     ]                  [Save details]│
+└───────────────────────────────────────────────────────────────────────┘
+[ Menus ]  [ Permissions ]
+   …
+┌ Delete role ──────────────────────────────────────────────────────────┐
+│ Only possible when no user holds this role.              [Delete role]│
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+### Behaviour
+- **Details** sends display name and description (an empty description clears it); Save is disabled until something changes.
+- **Delete** asks "Delete <NAME>? Its menus and permissions are removed too, and the gateway deletes its Keycloak role." 204 → the Roles list with "Role <NAME> deleted." 409 `ROLE_IN_USE` → the server's message in the box. 502 → the role is deleted; the Roles list shows the banner without a button.
+- **System role** (SUPER_ADMIN): Details read-only, no Delete box, the note "System role: it can't be changed or deleted."
+- Leaving a tab or the page with unsaved changes asks "You have unsaved changes on <tab>. Leave without saving?" [Stay] [Leave].
+- Unknown id → "No role with id <id>." and a link back.
+
+---
+
+## 8. Role detail: Menus tab
+
+*Which `cce-insights-ui` screens this role's users see.*
+
+### APIs used
+- `GET /menus`, `GET /roles/{id}/menus`, `PUT /roles/{id}/menus`
+
+### Wireframe
+```
+Menus for FACILITY_ADMIN — what this role's users see in insights-ui
+
+☑ Dashboard
+☑ Compliance
+   ☐ Protocol analytics        (DETAIL)
+☐ Patients
+   ☑ Patient detail            (DETAIL)
+☐ Events                       (inactive)
+…
+⚠ Patient detail is ticked without Patients. Users get it only if another of their roles gives Patients.
+                                                         [Save menus]
+```
+
+### Behaviour
+- DETAIL menus are indented under their NAV. Inactive menus are grey with "(inactive)", can be ticked, and the tooltip says "Hidden from every sidebar while inactive."
+- Ticking a NAV does not tick its DETAILs.
+- The warning is shown while ticking; Save still works.
+- Save is disabled while the ticks equal what was loaded; it sends every ticked id.
+- 200 → "Saved." or "Saved, with N warning(s): <server text>". 400 → the server's message and the tree reloads.
+- System role: every box disabled, with "System role: its menus can't be changed. SUPER_ADMIN has no insights-ui menus on purpose; give the person a second role for those."
+
+---
+
+## 9. Role detail: Permissions tab
+
+*Which APIs this role's users may call; the gateway enforces it.*
+
+### APIs used
+- `GET /roles/{id}/permissions`, `PUT /roles/{id}/permissions`, `POST /roles/{id}/sync`
+
+### Wireframe
+```
+Every role must keep a GET row that opens /admin/v1/me/menus, e.g. GET /admin/v1/me/**
+(new roles get this automatically).
+
+ Method      URI pattern                   Description          Category
+ [GET    ▾]  [/admin/v1/me/**          ]   [Header + sidebar ]  [          ]  [✕]
+ [GET    ▾]  [/admin/v1/users          ]   [List users       ]  [Users     ]  [✕]
+ [+ Add row]
+ * matches one part of a path, ** any number of parts (e.g. /admin/v1/users/** covers /admin/v1/users/123/roles)
+                                                       [Re-sync]  [Save permissions]
+```
+
+### Behaviour
+- Method is one of GET, POST, PUT, PATCH, DELETE. Pattern starts with `/`, at most 512; category at most 255.
+- A second row with the same method and pattern is marked "Duplicate of row <n>: only the first is saved."
+- Save is disabled while the rows equal what was loaded (order does not count) and when the list is empty ("Add at least one row"). Save sends every row; the table is locked while saving.
+- 200 → "✓ Saved and synced." and the rows reload (new ids). 400 → the server's message; edits stay. 502 → the rows are saved; banner with Re-sync.
+- Re-sync is always there and asks nothing; "Syncing…" → "✓ Synced." or the banner. With unsaved edits its tooltip says "Syncs the saved permissions, not your unsaved edits."
+- No sync badge when the tab opens: the server keeps no sync state, so only the last Save or Re-sync in this visit is shown.
+- System role: rows read-only, Re-sync still works.
+
+---
+
+## 10. Menus catalog
+
+`/menus` · *The screens of `cce-insights-ui`.*
+
+### APIs used
+- `GET /menus`, `POST /menus`, `PUT /menus/{id}`
+
+### Wireframe
+```
+Menus — the screens of insights-ui                                    [+ Add menu]
+ⓘ A menu here describes an insights-ui screen. Adding one doesn't create the screen.
+
+ Label                Key              Path                        Icon            Type    Order  Active
+ Dashboard            dashboard        /                           ChartBarIcon    NAV     1      ✓      [Edit] [Deactivate]
+ Compliance           compliance       /compliance                 ClipboardDocu…  NAV     2      ✓      [Edit] [Deactivate]
+   Protocol analytics protocol-detail  /compliance/protocols/:id   —               DETAIL  1      ✓      [Edit] [Deactivate]
+ Events               events           /events                     SignalIcon      NAV     8      ✗      [Edit] [Activate]
+```
+
+### Add / edit form (opens above the tree)
+```
+┌ Add menu ──────────────────────────────────────────────────────────────┐
+│ Key *     [reports      ]  lowercase, digits, '-'. Can never be changed.│
+│ Label *   [Reports      ]   Path * [/reports      ]                     │
+│ Type *    (•) NAV  ( ) DETAIL     Parent [— ▾]  (DETAIL only, NAVs)     │
+│ Icon      [DocumentIcon ]  Heroicon name, optional                      │
+│ Order *   [11]             Active ☑                                     │
+│                                                   [Cancel]  [Save menu] │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### Behaviour
+- Edit sends the complete menu, prefilled; Key is read-only; Save is disabled until something changes.
+- 201 / 200 → "Saved.", the form closes, the tree reloads. 409 `DUPLICATE_MENU_KEY` → under Key. 400 → the server's message at the top.
+- **Deactivate** asks "Deactivate <label>? It disappears from the insights-ui sidebar of every role that has it. Role settings are kept; you can activate it again." (for a NAV with DETAILs: "… and its DETAIL menus too."), then sends the whole menu with `isActive: false`. **Activate** asks nothing.
+- There is no Delete button: deleting removes every role's link to the menu for good.

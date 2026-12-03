@@ -1,0 +1,113 @@
+# Developer Setup & Configuration
+
+## 1. Prerequisites
+
+| Tool | Version |
+|---|---|
+| Node.js | 24 (`.nvmrc`; `nvm use` picks it) |
+| npm | 10 or newer |
+| Docker + Docker Compose | for the backend stack and the image |
+| `cce-admin-service` | cloned next to this repo |
+| `gateway-service` | cloned next to `cce-admin-service` (its `local/start-gateway.sh` expects `../gateway-service`) |
+
+## 2. Start the whole local stack
+
+The app always goes through the gateway, so everything below must be running. Order matters.
+
+| Step | Where | Command | Check |
+|---|---|---|---|
+| 1 | `cce-admin-service` | `docker compose up -d` (Postgres 5434, Keycloak 8180, Mailpit 8025) | `docker compose ps` all healthy |
+| 2 | `cce-admin-service` | `./local/create-superadmin.sh` (first time, or after a reset) | — |
+| 3 | `cce-admin-service` | `SPRING_PROFILES_ACTIVE=local ./gradlew bootRun` | `curl localhost:8085/admin/v1/health` → `UP` |
+| 4 | `cce-admin-service` | `./local/start-gateway.sh` (gateway on 8095) | the script waits until it answers |
+| 5 | this repo | `npm run dev` | open `http://localhost:3002` |
+
+**Keycloak client and mail, once:** the realm file contains the browser client `cce-admin-ui` and
+the mail settings for Mailpit, but Keycloak reads that file only when the realm is new. On a
+Keycloak that was already running, run the commands in `cce-admin-service`'s README ("Local
+environment"), i.e. `./local/setup-admin-ui.sh`, once.
+
+**Emails** (password reset) never leave the machine: open `http://localhost:8025` to read them.
+
+## 3. Settings
+
+```bash
+cp .env.example .env.local      # .env.local is never committed
+```
+
+| Setting | Default | Local value |
+|---|---|---|
+| `VITE_KEYCLOAK_URL` | `<this site's address>/auth` | `http://localhost:8180` |
+| `VITE_KEYCLOAK_REALM` | required | `cce` |
+| `VITE_KEYCLOAK_CLIENT_ID` | `cce-admin-ui` | (default) |
+| `VITE_API_BASE_URL` | empty | (empty: the Vite proxy) |
+
+Settings are read when the app is built or the dev server starts; restart `npm run dev` after a
+change. Open the app as `http://localhost:3002` (not `127.0.0.1:3002`): Keycloak accepts logins
+that return only there.
+
+The dev server forwards `/admin/v1/*` to the gateway on `http://localhost:8095` (`vite.config.ts`).
+
+## 4. npm Scripts
+
+| Script | Does |
+|---|---|
+| `npm run dev` | Dev server on 3002 with live reload; stops if 3002 is taken |
+| `npm run build` | Type check (`tsc -b`), then the production files in `dist/` |
+| `npm run preview` | Serves `dist/` to look at the built app |
+| `npm run test` | Tests in watch mode while coding |
+| `npm run test:ci` | All tests once (for PRs) |
+| `npm run lint` | ESLint |
+
+## 5. Project Structure
+
+```
+cce-admin-ui/
+├── docs/                 these documents
+├── src/
+│   ├── api/              client.ts, types.ts, one module per resource
+│   ├── auth/             keycloak.ts
+│   ├── components/       layout/, shared/, users/, roles/, menus/
+│   ├── context/
+│   ├── hooks/            one hook per api function
+│   ├── pages/            one file per screen
+│   ├── schemas/          Zod rules per form
+│   ├── test/             setup.ts, MSW server and handlers
+│   ├── config.ts         the settings
+│   ├── App.tsx           routes
+│   └── main.tsx          login, then render
+├── Caddyfile, Dockerfile, .dockerignore
+├── eslint.config.js, vite.config.ts, vitest.config.ts, tsconfig*.json
+└── .env.example
+```
+*(folder contents confirmed when built)*
+
+## 6. Testing
+
+| Tool | Role |
+|---|---|
+| Vitest | runs the tests (`*.test.ts`, `*.test.tsx` next to the code) |
+| jsdom | a browser inside Node, so components render without Chrome |
+| Testing Library | finds things the way a person does (a label, a button's name) and types and clicks with `user-event` |
+| MSW | a fake API: answers `/admin/v1/...` calls with the shapes and messages from the service's API reference, including errors such as 403 and 502 *(set up when built)* |
+
+Tests replace the Keycloak login with a fixed test token inside the test setup only; the app
+itself has no such path.
+
+Each screen has at least a happy-path test and one error-code test, and forms are tested by
+typing and submitting.
+
+## 7. Lint
+
+ESLint 9 with Vite's React + TypeScript rules, plus `no-ternary`: write an `if` block (or an early
+`return` in a component) instead of `a ? b : c`.
+
+## 8. Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| "Could not reach the server. Is the gateway running?" | The gateway on 8095 is not running (step 4) |
+| Keycloak says "Invalid parameter: redirect_uri" | The app was opened as `127.0.0.1:3002` (use `localhost:3002`), or the `cce-admin-ui` client is missing in Keycloak (see "Keycloak client and mail, once") |
+| `npm run dev`: "Port 3002 is already in use" | Another process holds 3002 |
+| Creating a role or saving permissions shows "Gateway not reachable" | The service's `GATEWAY_BASE_URL` does not point at the running gateway |
+| Reset password shows a 502 | Mailpit is not running, or Keycloak's mail settings were not added |
