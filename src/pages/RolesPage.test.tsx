@@ -38,6 +38,16 @@ describe('RolesPage', () => {
     );
   });
 
+  test('open goes to the role page', async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<App />, '/roles');
+
+    await user.click(await screen.findByRole('link', { name: 'Open DOCTOR' }));
+
+    expect(await screen.findByRole('heading', { name: 'DOCTOR' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/roles/${ROLES[0].id}`);
+  });
+
   test('second page', async () => {
     server.use(...servedRoles(manyRoles(25)));
     const user = userEvent.setup();

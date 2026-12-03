@@ -151,6 +151,16 @@ export function roleUpdated(original: Role) {
   });
 }
 
+export function roleUpdateRefusedAsSystem(name: string) {
+  return http.put('*/admin/v1/roles/:id', () => {
+    return serviceError(
+      409,
+      'SYSTEM_ROLE_IMMUTABLE',
+      `'${name}' is a system role and can't be changed or deleted.`,
+    );
+  });
+}
+
 export function roleDeleted() {
   return http.delete('*/admin/v1/roles/:id', () => {
     return new HttpResponse(null, { status: 204 });

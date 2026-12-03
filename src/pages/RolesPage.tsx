@@ -1,8 +1,10 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { Role } from '../api/types';
 import { CreateRoleForm } from '../components/roles/CreateRoleForm';
+import type { RolesListNote } from '../components/roles/rolesListNote';
 import { Pagination } from '../components/shared/Pagination';
 import { QueryState } from '../components/shared/QueryState';
+import { SyncFailedBanner } from '../components/shared/SyncFailedBanner';
 import { useRoles } from '../hooks/useRoles';
 
 export function RolesPage() {
@@ -17,6 +19,7 @@ export function RolesPage() {
   return (
     <section>
       <h1 className="text-xl font-semibold text-gray-900">Roles</h1>
+      <DeleteNotice />
       <div className="mt-4">
         <CreateRoleForm />
       </div>
@@ -37,6 +40,32 @@ export function RolesPage() {
       </div>
     </section>
   );
+}
+
+// A note brought from the role page after a delete. The browser keeps it with this history
+// entry, so a refresh shows it again; moving to another page drops it.
+function DeleteNotice() {
+  const location = useLocation();
+  const note = location.state as RolesListNote | null;
+  if (note === null) {
+    return null;
+  }
+  if (note.deletedName !== undefined) {
+    return (
+      <p role="status" className="mt-3 text-sm font-medium text-green-700">
+        Role {note.deletedName} deleted.
+      </p>
+    );
+  }
+  if (note.syncFailedMessage !== undefined) {
+    // No button: the role is gone, so there is nothing to re-sync
+    return (
+      <div className="mt-3">
+        <SyncFailedBanner message={note.syncFailedMessage} />
+      </div>
+    );
+  }
+  return null;
 }
 
 // ?page=2 → 2; missing or not a whole number from 1 up → the first page

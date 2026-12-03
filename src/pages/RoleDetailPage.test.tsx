@@ -1,0 +1,67 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test } from 'vitest';
+import { App } from '../App';
+import { DOCTOR, SUPER_ADMIN_ROLE } from '../test/handlers/roles';
+import { recordRequests } from '../test/recordRequests';
+import { renderWithProviders } from '../test/renderWithProviders';
+import { server } from '../test/server';
+
+// A well-formed id that no role has; the server answers 404 only for those
+const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
+
+// The tab links, not the sidebar's Menus link
+function tab(name: string) {
+  return within(screen.getByRole('navigation', { name: 'Role tabs' })).getByRole('link', {
+    name: name,
+  });
+}
+
+describe('RoleDetailPage', () => {
+  test('shows the role with tabs', async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<App />, `/roles/${DOCTOR.id}`);
+
+    expect(await screen.findByRole('heading', { name: 'DOCTOR' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Doctor');
+    expect(tab('Menus')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { name: 'Delete role' })).toBeInTheDocument();
+
+    await user.click(tab('Permissions'));
+
+    expect(router.state.location.pathname).toBe(`/roles/${DOCTOR.id}/permissions`);
+    expect(tab('Permissions')).toHaveAttribute('aria-current', 'page');
+    expect(tab('Menus')).not.toHaveAttribute('aria-current');
+  });
+
+  test('system role is read only', async () => {
+    const recorded = recordRequests('put', '*/admin/v1/roles/:id');
+    server.use(recorded.handler);
+    const user = userEvent.setup();
+    renderWithProviders(<App />, `/roles/${SUPER_ADMIN_ROLE.id}`);
+
+    expect(
+      await screen.findByText("System role: it can't be changed or deleted."),
+    ).toBeInTheDocument();
+    const displayName = screen.getByLabelText('Display name');
+    expect(displayName).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Description')).toHaveAttribute('readonly');
+    await user.type(displayName, 'x{Enter}');
+    expect(displayName).toHaveValue('Super admin');
+
+    expect(screen.queryByRole('button', { name: 'Save details' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Delete role' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete role' })).not.toBeInTheDocument();
+    expect(recorded.urls).toHaveLength(0);
+  });
+
+  test('unknown id', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<App />, `/roles/${UNKNOWN_ID}`);
+
+    expect(await screen.findByText(`No role with id ${UNKNOWN_ID}.`)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: '← Roles' }));
+    expect(await screen.findByRole('heading', { name: 'Roles' })).toBeInTheDocument();
+  });
+});
