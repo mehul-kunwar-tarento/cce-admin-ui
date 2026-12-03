@@ -75,14 +75,14 @@ export function PermissionsTable({
       <form onSubmit={form.handleSubmit(submit)} onChange={onEdit} noValidate className="mt-3">
         {/* One switch locks every box and button inside: while saving, and for a system role */}
         <fieldset disabled={saving || !editable} className="min-w-0">
-          {/* Fixed widths, so Description gets the room that is left */}
+          {/* Shares of the table's width, so Description gets the room that is left */}
           <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="text-left text-xs font-medium text-gray-500">
-                <th className="w-28 py-1 pr-2">Method</th>
-                <th className="w-64 py-1 pr-2">URI pattern</th>
+                <th className="w-24 py-1 pr-2">Method</th>
+                <th className="w-1/3 py-1 pr-2">URI pattern</th>
                 <th className="py-1 pr-2">Description</th>
-                <th className="w-40 py-1 pr-2">Category</th>
+                <th className="w-1/6 py-1 pr-2">Category</th>
                 <th className="w-8 py-1">
                   <span className="sr-only">Remove</span>
                 </th>
