@@ -1,0 +1,207 @@
+import { useMemo } from 'react';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import type { UseFormRegister } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { Permission, PermissionInput } from '../../api/types';
+import { HTTP_METHODS, permissionsSchema } from '../../schemas/permission';
+import type { PermissionsValues } from '../../schemas/permission';
+import { FieldError } from '../shared/FieldError';
+import { CELL_INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../shared/formStyles';
+import { UnsavedChangesGuard } from '../shared/UnsavedChangesGuard';
+import { cleanRows, duplicateOf, EMPTY_ROW, sameRows, toFormRows } from './permissionRows';
+
+const ME_MENUS_HINT =
+  'Every role must keep a GET row that opens /admin/v1/me/menus, e.g. GET /admin/v1/me/** (new roles get this automatically).';
+const PATTERN_HINT =
+  '* matches one part of a path, ** any number of parts (e.g. /admin/v1/users/** covers /admin/v1/users/123/roles)';
+
+interface PermissionsTableProps {
+  loaded: Permission[]; // the role's rows as last read from the server
+  onSave: (permissions: PermissionInput[]) => void;
+  onEdit: () => void;
+}
+
+export function PermissionsTable({ loaded, onSave, onEdit }: PermissionsTableProps) {
+  const form = useForm<PermissionsValues>({
+    resolver: zodResolver(permissionsSchema),
+    defaultValues: { permissions: toFormRows(loaded) },
+  });
+  const rows = useFieldArray({ control: form.control, name: 'permissions' });
+  // The rows as they are now; the table is drawn again on every change
+  const current = useWatch({ control: form.control, name: 'permissions' });
+  const start = useMemo(() => cleanRows(toFormRows(loaded)), [loaded]);
+  const changed = !sameRows(cleanRows(current), start);
+  const duplicates = duplicateOf(current);
+  const errors = form.formState.errors;
+
+  function submit(values: PermissionsValues) {
+    onSave(cleanRows(values.permissions));
+  }
+
+  function addRow() {
+    onEdit();
+    rows.append(EMPTY_ROW);
+  }
+
+  function removeRow(index: number) {
+    onEdit();
+    rows.remove(index);
+  }
+
+  return (
+    <div className="rounded-md border border-gray-200 bg-white p-4">
+      <p className="text-sm text-gray-700">{ME_MENUS_HINT}</p>
+      {/* Typing in any box or picking a method bubbles up here */}
+      <form onSubmit={form.handleSubmit(submit)} onChange={onEdit} noValidate className="mt-3">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs font-medium text-gray-500">
+              <th className="w-28 py-1 pr-2">Method</th>
+              <th className="py-1 pr-2">URI pattern</th>
+              <th className="py-1 pr-2">Description</th>
+              <th className="w-40 py-1 pr-2">Category</th>
+              <th className="w-8 py-1">
+                <span className="sr-only">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.fields.map((field, index) => (
+              <PermissionRowLine
+                key={field.id}
+                index={index}
+                register={form.register}
+                patternError={errors.permissions?.[index]?.uriPattern?.message}
+                categoryError={errors.permissions?.[index]?.resourceCategory?.message}
+                duplicateOf={duplicates[index]}
+                onRemove={removeRow}
+              />
+            ))}
+          </tbody>
+        </table>
+        <button type="button" onClick={addRow} className={`mt-2 ${SECONDARY_BUTTON}`}>
+          + Add row
+        </button>
+        <p className="mt-2 text-xs text-gray-500">{PATTERN_HINT}</p>
+        <SaveLine empty={rows.fields.length === 0} changed={changed} />
+      </form>
+      <UnsavedChangesGuard when={changed} tabName="Permissions" />
+    </div>
+  );
+}
+
+interface PermissionRowLineProps {
+  index: number;
+  register: UseFormRegister<PermissionsValues>;
+  patternError?: string;
+  categoryError?: string;
+  duplicateOf: number | null | undefined; // undefined for a moment while a row is added
+  onRemove: (index: number) => void;
+}
+
+function PermissionRowLine({
+  index,
+  register,
+  patternError,
+  categoryError,
+  duplicateOf,
+  onRemove,
+}: PermissionRowLineProps) {
+  const number = index + 1;
+  const patternNotes = `permission-${index}-pattern-error permission-${index}-duplicate`;
+  return (
+    <tr className={rowClass(duplicateOf)}>
+      <td className="py-1 pr-2 align-top">
+        <select
+          {...register(`permissions.${index}.httpMethod`)}
+          aria-label={`Method, row ${number}`}
+          className={CELL_INPUT}
+        >
+          {HTTP_METHODS.map((method) => (
+            <option key={method} value={method}>
+              {method}
+            </option>
+          ))}
+        </select>
+      </td>
+      <td className="py-1 pr-2 align-top">
+        <input
+          {...register(`permissions.${index}.uriPattern`)}
+          aria-label={`URI pattern, row ${number}`}
+          aria-invalid={patternError !== undefined}
+          aria-describedby={patternNotes}
+          autoComplete="off"
+          className={`font-mono ${CELL_INPUT}`}
+        />
+        <FieldError id={`permission-${index}-pattern-error`} message={patternError} />
+        <DuplicateMark id={`permission-${index}-duplicate`} duplicateOf={duplicateOf} />
+      </td>
+      <td className="py-1 pr-2 align-top">
+        <input
+          {...register(`permissions.${index}.description`)}
+          aria-label={`Description, row ${number}`}
+          autoComplete="off"
+          className={CELL_INPUT}
+        />
+      </td>
+      <td className="py-1 pr-2 align-top">
+        <input
+          {...register(`permissions.${index}.resourceCategory`)}
+          aria-label={`Category, row ${number}`}
+          aria-invalid={categoryError !== undefined}
+          aria-describedby={`permission-${index}-category-error`}
+          autoComplete="off"
+          className={CELL_INPUT}
+        />
+        <FieldError id={`permission-${index}-category-error`} message={categoryError} />
+      </td>
+      <td className="py-1 align-top">
+        <button
+          type="button"
+          onClick={() => onRemove(index)}
+          aria-label={`Remove row ${number}`}
+          className="px-1 py-1 text-gray-500 hover:text-red-700"
+        >
+          ✕
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function rowClass(duplicateOf: number | null | undefined): string {
+  if (typeof duplicateOf === 'number') {
+    return 'bg-amber-50';
+  }
+  return '';
+}
+
+function DuplicateMark({ id, duplicateOf }: { id: string; duplicateOf: number | null | undefined }) {
+  if (typeof duplicateOf !== 'number') {
+    return null;
+  }
+  return (
+    <p id={id} className="mt-1 text-xs text-amber-800">
+      Duplicate of row {duplicateOf}: only the first is saved.
+    </p>
+  );
+}
+
+// Save is off while the rows save the same thing as now, and when there are none
+function SaveLine({ empty, changed }: { empty: boolean; changed: boolean }) {
+  return (
+    <div className="mt-4 flex items-center justify-end gap-3">
+      <EmptyNote empty={empty} />
+      <button type="submit" disabled={empty || !changed} className={PRIMARY_BUTTON}>
+        Save permissions
+      </button>
+    </div>
+  );
+}
+
+function EmptyNote({ empty }: { empty: boolean }) {
+  if (!empty) {
+    return null;
+  }
+  return <p className="text-xs text-gray-600">Add at least one row</p>;
+}
