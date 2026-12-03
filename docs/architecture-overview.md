@@ -219,7 +219,7 @@ not call `/me/menus` (that endpoint is for `cce-insights-ui`'s sidebar).
 - Before anything renders, keycloak-js sends the browser to Keycloak's own login page (realm `cce`, client `cce-admin-ui`, Authorization Code + PKCE with S256). The app never sees the password.
 - Back from Keycloak, the app has a token and renders.
 - Every 60 s the token is refreshed if it expires within 70 s; if the refresh fails, the user is sent to log in again.
-- **Sign out** ends the Keycloak session and returns to the login page.
+- **Sign out** ends the Keycloak session and returns to the login page. Back can't show the app afterwards: when the browser shows a saved copy of a page (its back/forward cache), the app loads it again, so the login check runs.
 - If Keycloak can't be reached, a "Login failed" page with Retry is shown; Retry loads the page again (a keycloak-js object can start only once). The app is never shown without a login, and there is no setting or token that skips it.
 - If `VITE_KEYCLOAK_REALM` is missing, the app shows "Missing setting VITE_KEYCLOAK_REALM" and stops, before trying to log in.
 - A 401 on any call sends the user to log in again (at most once a minute; see [api-integration.md §1](api-integration.md#a-401)).

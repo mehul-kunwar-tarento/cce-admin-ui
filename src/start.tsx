@@ -15,6 +15,14 @@ function reloadPage() {
   window.location.reload();
 }
 
+// After Sign out, the browser's Back button can show a saved copy of the app without asking
+// Keycloak. Load such a copy again, so the login check runs.
+function reloadIfFromBackForwardCache(event: PageTransitionEvent, reload: () => void) {
+  if (event.persisted) {
+    reload();
+  }
+}
+
 function messageOf(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
@@ -23,7 +31,14 @@ function messageOf(error: unknown): string {
 }
 
 // Reads the settings, logs in, and only then shows the app. Until login finishes nothing renders.
-export async function start(container: HTMLElement): Promise<void> {
+export async function start(
+  container: HTMLElement,
+  reload: () => void = reloadPage,
+): Promise<void> {
+  window.addEventListener('pageshow', (event) => {
+    reloadIfFromBackForwardCache(event, reload);
+  });
+
   const root = createRoot(container);
 
   let config: AppConfig;
@@ -38,7 +53,7 @@ export async function start(container: HTMLElement): Promise<void> {
     await initAuth(config);
   } catch (error) {
     console.error('Login failed', error);
-    root.render(<LoginFailed onRetry={reloadPage} />);
+    root.render(<LoginFailed onRetry={reload} />);
     return;
   }
 

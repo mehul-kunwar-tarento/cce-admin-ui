@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { initAuth as initAuthForTests } from './auth/keycloak';
 import { start } from './start';
 
@@ -8,9 +9,12 @@ import { start } from './start';
 const initAuth = vi.mocked(initAuthForTests);
 
 let container: HTMLElement;
+// Every test passes a fake reload: jsdom can't load a page again
+let reload: Mock<() => void>;
 
 beforeEach(() => {
   initAuth.mockReset();
+  reload = vi.fn<() => void>();
   vi.stubEnv('VITE_KEYCLOAK_REALM', 'cce');
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -27,7 +31,7 @@ describe('start', () => {
     initAuth.mockReturnValue(new Promise(() => {}));
 
     await act(async () => {
-      start(container);
+      start(container, reload);
     });
 
     expect(initAuth).toHaveBeenCalledTimes(1);
@@ -38,7 +42,7 @@ describe('start', () => {
     initAuth.mockResolvedValue(undefined);
 
     await act(async () => {
-      await start(container);
+      await start(container, reload);
     });
 
     expect(await within(container).findByRole('heading', { name: 'Users' })).toBeInTheDocument();
@@ -49,7 +53,7 @@ describe('start', () => {
     initAuth.mockRejectedValue(new Error('Keycloak not reachable'));
 
     await act(async () => {
-      await start(container);
+      await start(container, reload);
     });
 
     expect(within(container).getByRole('heading', { name: 'Login failed' })).toBeInTheDocument();
@@ -61,12 +65,34 @@ describe('start', () => {
     vi.stubEnv('VITE_KEYCLOAK_REALM', '');
 
     await act(async () => {
-      await start(container);
+      await start(container, reload);
     });
 
     expect(within(container).getByText('Missing setting VITE_KEYCLOAK_REALM')).toBeInTheDocument();
     expect(initAuth).not.toHaveBeenCalled();
     expect(within(container).queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     expect(within(container).queryByText('Login failed')).not.toBeInTheDocument();
+  });
+
+  test('reloads when the browser shows a saved copy', async () => {
+    initAuth.mockResolvedValue(undefined);
+    await act(async () => {
+      await start(container, reload);
+    });
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not reload on a normal page show', async () => {
+    initAuth.mockResolvedValue(undefined);
+    await act(async () => {
+      await start(container, reload);
+    });
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+
+    expect(reload).not.toHaveBeenCalled();
   });
 });
