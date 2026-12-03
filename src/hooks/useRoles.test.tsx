@@ -2,11 +2,10 @@ import { act, waitFor } from '@testing-library/react';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { describe, expect, test } from 'vitest';
 import { ApiError } from '../api/client';
-import type { Role } from '../api/types';
 import {
   DOCTOR,
+  manyRoles,
   NEW_ROLE_ID,
-  NURSE,
   roleCreated,
   roleCreatedSyncFailed,
   roleDeleted,
@@ -29,15 +28,6 @@ import {
   useSyncRole,
   useUpdateRole,
 } from './useRoles';
-
-function manyRoles(count: number): Role[] {
-  const roles: Role[] = [];
-  for (let i = 1; i <= count; i++) {
-    const number = String(i).padStart(3, '0');
-    roles.push({ ...NURSE, id: `role-${number}`, name: `ROLE_${number}` });
-  }
-  return roles;
-}
 
 // Puts something in the cache under each key a role save may refresh
 function fillCache(queryClient: QueryClient) {

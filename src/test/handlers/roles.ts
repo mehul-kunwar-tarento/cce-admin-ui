@@ -21,7 +21,7 @@ export const NURSE = role('7c9e2b4a-1d3f-4a8e-b6c5-0f2d4e6a8b13', 'NURSE', 'Nurs
 export const PHARMACIST = role('a4d8f1c3-6e2b-4b7a-9c0d-3e5f7a9b1c24', 'PHARMACIST', 'Pharmacist', false);
 export const SUPER_ADMIN_ROLE = {
   ...role('e0b3c5d7-9f1a-4c2e-8d4b-6a8c0e2f4b35', 'SUPER_ADMIN', 'Super admin', true),
-  description: 'System role',
+  description: 'Full access to the admin console',
 };
 
 // A→Z by name, as the service sorts them
@@ -86,14 +86,27 @@ export function rolesForbiddenByGateway() {
   });
 }
 
-// POST /roles: 201 with the new role
-export function roleCreated() {
+// The given number of roles, ROLE_001 and on, for paging
+export function manyRoles(count: number): Role[] {
+  const roles: Role[] = [];
+  for (let i = 1; i <= count; i++) {
+    const number = String(i).padStart(3, '0');
+    roles.push(role(`role-${number}`, `ROLE_${number}`, `Role ${number}`, false));
+  }
+  return roles;
+}
+
+// POST /roles: 201 with the new role; given a list, the role is also added to it
+export function roleCreated(list?: Role[]) {
   return http.post('*/admin/v1/roles', async ({ request }) => {
     const body = (await request.json()) as CreateRoleRequest;
     const created: Role = {
       ...role(NEW_ROLE_ID, body.name, body.displayName, false),
       description: body.description ?? null,
     };
+    if (list !== undefined) {
+      list.push(created);
+    }
     return HttpResponse.json({ data: created }, { status: 201 });
   });
 }

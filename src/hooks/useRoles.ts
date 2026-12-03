@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createRole,
   deleteRole,
@@ -11,8 +11,13 @@ import {
 import type { UpdateRoleRequest } from '../api/types';
 import { savedSomething } from './savedSomething';
 
+// While the next page loads, the one already shown stays on screen
 export function useRoles(page: number) {
-  return useQuery({ queryKey: ['roles', page], queryFn: () => getRoles(page) });
+  return useQuery({
+    queryKey: ['roles', page],
+    queryFn: () => getRoles(page),
+    placeholderData: keepPreviousData,
+  });
 }
 
 // Every role; "enabled: false" waits until a screen really needs them
