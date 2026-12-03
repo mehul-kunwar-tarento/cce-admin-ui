@@ -70,3 +70,23 @@ export interface MenuItem {
   isActive: boolean;
   children: MenuItem[]; // a NAV's DETAIL menus; [] for a DETAIL
 }
+
+// The five methods a permission row can allow
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+// One of a role's API permission rows, from GET /roles/{id}/permissions
+export interface Permission {
+  id: number; // a number, not a UUID; every save gives the rows new ids
+  httpMethod: HttpMethod;
+  uriPattern: string; // * matches one part of a path, ** any number of parts
+  description: string | null;
+  resourceCategory: string | null;
+}
+
+// One row as a save sends it
+export interface PermissionInput {
+  httpMethod: HttpMethod;
+  uriPattern: string;
+  description: string | null;
+  resourceCategory: string | null;
+}
