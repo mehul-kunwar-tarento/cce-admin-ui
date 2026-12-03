@@ -238,14 +238,17 @@ NURSE              Nurse             —                            [Open]
 ```
 
 ### Behaviour
-- Name is turned into capitals as it is typed; the browser checks `^[A-Z][A-Z0-9_]*$`, at most 100.
+- Name is turned into capitals as it is typed; the browser checks `^[A-Z][A-Z0-9_]*$`, at most 100, and a display name that is not blank, at most 255. A form that fails these sends nothing.
 - Every new role gets one permission from the server, `GET /admin/v1/me/**` (opens `/me` and `/me/menus`).
+- The page number is in the address (`/roles?page=2`). **Open** goes to `/roles/:id`.
+- A 403 on the list shows "You don't have permission to view roles." in place of the table; the sidebar keeps working.
+- After a delete on the role page, the list shows "Role <NAME> deleted." (or the 502 banner). The browser keeps this note with that history entry, so a refresh shows it again; moving on drops it.
 
 | Reply | Screen |
 |---|---|
 | 201 | "Role <NAME> created.", form cleared, list refreshed |
 | 409 `DUPLICATE_ROLE_NAME` | Under Name (taken by a role, or by a permission set in the gateway) |
-| 502 | The role **is** saved and listed; `SyncFailedBanner` with **Re-sync**; Re-sync 204 → "✓ Synced" |
+| 502 | The role **is** saved and listed; `SyncFailedBanner` with **Re-sync**; Re-sync 204 → "✓ Synced". The 502 carries no id, so the page finds the new role by its name among all roles; the button appears once it is found. A Re-sync that fails again shows its own message |
 
 ---
 
@@ -272,11 +275,11 @@ FACILITY_ADMIN                                        (name can't be changed)
 ```
 
 ### Behaviour
-- **Details** sends display name and description (an empty description clears it); Save is disabled until something changes.
+- **Details** sends display name and description (an empty description clears it); Save is disabled until something changes, and again once the boxes are back to what was saved. 200 → "Saved."; any error stays at the top of the box.
 - **Delete** asks "Delete <NAME>? Its menus and permissions are removed too, and the gateway deletes its Keycloak role." 204 → the Roles list with "Role <NAME> deleted." 409 `ROLE_IN_USE` → the server's message in the box. 502 → the role is deleted; the Roles list shows the banner without a button.
 - **System role** (SUPER_ADMIN): Details read-only, no Delete box, the note "System role: it can't be changed or deleted."
 - Leaving a tab or the page with unsaved changes asks "You have unsaved changes on <tab>. Leave without saving?" [Stay] [Leave].
-- Unknown id → "No role with id <id>." and a link back.
+- Unknown id → "No role with id <id>." and the "← Roles" link. An address whose id is not a UUID (e.g. `/roles/abc`) shows the server's own text, "Invalid request: id has an invalid value."
 
 ---
 
@@ -307,7 +310,7 @@ Menus for FACILITY_ADMIN — what this role's users see in insights-ui
 - Ticking a NAV does not tick its DETAILs.
 - The warning is shown while ticking; Save still works.
 - Save is disabled while the ticks equal what was loaded; it sends every ticked id.
-- 200 → "Saved." or "Saved, with N warning(s): <server text>". 400 → the server's message and the tree reloads.
+- 200 → "Saved." or "Saved, with 1 warning: <server text>" / "Saved, with N warnings: <server texts>"; the tree is rebuilt from the server, so the saved set is the new starting point. 400 → the server's message and the tree reloads.
 - System role: every box disabled, with "System role: its menus can't be changed. SUPER_ADMIN has no insights-ui menus on purpose; give the person a second role for those."
 
 ---

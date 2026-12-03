@@ -302,8 +302,10 @@ All under `/admin/v1`. Every call can also give 401, 403, 500 and `NETWORK_ERROR
 
 ## 4. Hooks
 
-One hook per api function. Pages use only hooks. `useMe` (`src/hooks/useMe.ts`) is built as listed;
-the other rows are *(confirmed when built)*.
+One hook per api function. Pages use only hooks. Built as listed: `useMe` (`src/hooks/useMe.ts`),
+the role hooks (`useRoles.ts`), `useRoleMenus` and `useSaveRoleMenus` (`useRoleMenus.ts`) and
+`useMenuTree` (`useMenuTree.ts`). The users, permissions and menu-save rows are *(confirmed when
+built)*.
 
 | Hook | Calls | Cache key | After success refreshes |
 |---|---|---|---|
@@ -315,12 +317,12 @@ the other rows are *(confirmed when built)*.
 | `useChangeUserStatus` | PATCH `/users/{id}/status` | — | `['user', id]`, `['users']` |
 | `useChangeUserRoles` | PUT `/users/{id}/roles` | — | `['user', id]`, `['users']` |
 | `useResetPassword` | POST `/users/{id}/reset-password` | — | — |
-| `useRoles(page)` | GET `/roles` | `['roles', page]` | — |
-| `useAllRoles` | GET `/roles`, every page | `['roles', 'all']` | — |
+| `useRoles(page)` | GET `/roles`, 20 a page | `['roles', page]` (the shown page stays while the next one loads) | — |
+| `useAllRoles(enabled?)` | GET `/roles`, pages of 100 until `total` | `['roles', 'all']` | — |
 | `useRole(id)` | GET `/roles/{id}` | `['role', id]` | — |
-| `useCreateRole` | POST `/roles` | — | `['roles']` |
-| `useUpdateRole` | PUT `/roles/{id}` | — | `['role', id]`, `['roles']` |
-| `useDeleteRole` | DELETE `/roles/{id}` | — | `['roles']` |
+| `useCreateRole` | POST `/roles` | — | `['roles']`, also after a 502 |
+| `useUpdateRole` | PUT `/roles/{id}` | — | `['role', id]` only (not its menus or permissions, whose keys start the same way), `['roles']` |
+| `useDeleteRole` | DELETE `/roles/{id}` | — | `['roles']`, also after a 502 |
 | `useSyncRole` | POST `/roles/{id}/sync` | — | — |
 | `useRoleMenus(id)` | GET `/roles/{id}/menus` | `['role', id, 'menus']` | — |
 | `useSaveRoleMenus` | PUT `/roles/{id}/menus` | — | `['role', id, 'menus']` |
@@ -331,7 +333,13 @@ the other rows are *(confirmed when built)*.
 | `useUpdateMenu` | PUT `/menus/{id}` | — | `['menus']` |
 
 A 502 after a save that did save something (role created, permissions saved, role deleted) also
-refreshes, because the change is in the database.
+refreshes, because the change is in the database (`src/hooks/savedSomething.ts`). A save's hook
+waits for these refreshes, so its button stays pending until the fresh data is on screen.
+
+Saves take their ids when called, not when the hook is created, e.g.
+`useUpdateRole().mutate({ id, changes })`, `useDeleteRole().mutate(roleId)`,
+`useSyncRole().mutate(roleId)`, `useSaveRoleMenus().mutate({ roleId, menuIds })`. Screens that
+need the answer before moving on use `mutateAsync` and `try` / `catch`.
 
 ---
 
@@ -353,7 +361,7 @@ refreshes, because the change is in the database.
 
 | Call | Saved? | Banner button |
 |---|---|---|
-| Create role | Yes, the role exists; the sync failed | Re-sync |
+| Create role | Yes, the role exists; the sync failed | Re-sync (the 502 carries no id, so the new role is found by its name among all roles) |
 | Save permissions | Yes; the sync failed | Re-sync |
 | Re-sync | Nothing to save; the sync failed again | Re-sync |
 | Delete role | Yes, deleted; Keycloak cleans up on the next good sync | — |

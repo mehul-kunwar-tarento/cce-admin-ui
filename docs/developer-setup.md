@@ -99,9 +99,11 @@ itself has no such path.
 | File | Does |
 |---|---|
 | `src/test/setup.ts` | Fakes `src/auth/keycloak.ts` for every test (token `test-token`, username `superadmin`, `login` and `logout` as mocks); starts MSW and fails any call a test did not plan for; resets answers, mocks and `sessionStorage` after each test |
-| `src/test/server.ts` | The MSW server, answering `/me` as superadmin by default |
-| `src/test/handlers/<resource>.ts` | Answers per resource, written from the service's API reference, plus helpers for error answers (e.g. `meForbiddenByGateway()`) |
-| `src/test/renderWithProviders.tsx` | Draws a component inside the query cache (app settings, retries at once) and a router at a given address |
+| `src/test/server.ts` | The MSW server. By default it answers the reads (`/me` as superadmin, the roles, a role's menus, the menu tree); saves are answered only when a test sets them up |
+| `src/test/handlers/<resource>.ts` | Answers per resource, written from the service's API reference, plus helpers for other answers (e.g. `meForbiddenByGateway()`, `roleNameTaken(name)`, `roleCreatedSyncFailed(id)`, `savingRoleMenus(roleId, start)`) |
+| `src/test/renderWithProviders.tsx` | Draws a component inside the query cache (app settings, retries at once) and a data router (`createMemoryRouter`) at a given address; returns the router, so a test can read the address |
+| `src/test/renderHookWithProviders.tsx` | Runs a hook on its own inside the same query cache, for hook tests |
+| `src/test/recordRequests.ts` | Notes every request to a path (address and body) and lets the next handler answer, so a test can check what was sent, or that nothing was |
 
 A test changes an answer with `server.use(...)`; `keycloak.test.ts` tests the real login module
 with `vi.unmock`.

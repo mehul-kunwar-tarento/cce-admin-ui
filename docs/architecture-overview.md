@@ -87,17 +87,17 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 |---|---|
 | `src/auth/` | `keycloak.ts`: login, token refresh, sign out |
 | `src/api/` | `client.ts`, `types.ts`, and `me.ts`, `users.ts`, `roles.ts`, `roleMenus.ts`, `rolePermissions.ts`, `menus.ts` |
-| `src/hooks/` | `useMe`; `useUsers`, `useRoles`, `useAllRoles`, … *(names confirmed when built)* |
+| `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useMenuTree`; `savedSomething.ts`; the users and permissions hooks *(names confirmed when built)* |
 | `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts` |
 | `src/components/layout/` | `Sidebar`, `Header`, `Layout` |
-| `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog` |
+| `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog`, `UnsavedChangesGuard`, `FieldError`, `FormError`; `formStyles.ts` (shared class names) |
 | `src/components/users/`, `roles/`, `menus/` | The pieces of each area's screens |
 | `src/pages/` | `UsersPage`, `NewUserPage`, `UserPage`, `RolesPage`, `RoleDetailPage`, `MenusPage`, `LoginFailed`, `MissingSetting` |
 | `src/context/` | Shared React context, if a screen needs it |
 | `src/config.ts` | The four settings, read when the app is built |
 | `src/queryClient.ts` | The query cache and its settings (§6) |
 | `src/start.tsx` | Start-up: settings, then login, then the app (§8); `main.tsx` only calls it |
-| `src/test/` | `setup.ts` (the fake login and the MSW server for every test), `server.ts`, `handlers/` (one file per resource), `renderWithProviders.tsx` |
+| `src/test/` | `setup.ts` (the fake login and the MSW server for every test), `server.ts`, `handlers/` (one file per resource), `renderWithProviders.tsx`, `renderHookWithProviders.tsx`, `recordRequests.ts` |
 
 ### Layer responsibilities
 - **Pages** decide what to show. They never import from `api/` and never call `fetch`.
@@ -169,7 +169,9 @@ Save; the request body is never a list of changes.
 |---|---|
 | Data from the server | TanStack Query cache |
 | What the user is typing | React Hook Form, per form |
-| Filters and page of the Users list | The page address (`/users?status=ACTIVE&page=2`), so refresh and Back keep them |
+| Filters and page of the Users list, page of the Roles list | The page address (`/users?status=ACTIVE&page=2`, `/roles?page=2`), so refresh and Back keep them |
+| Ticked menus on the Menus tab | Component state (a `Set`), compared with what was loaded to turn Save on or off |
+| A note after deleting a role | The router's navigation state, kept by the browser with that history entry |
 | The token | keycloak-js, in memory |
 
 ### Query settings
@@ -179,7 +181,8 @@ Save; the request body is never a list of changes.
 
 ### Query keys
 
-`['me']` is built as listed; the other keys are *(confirmed when built)*.
+`['me']`, the roles keys, `['role', id]`, `['role', id, 'menus']` and `['menus']` are built as listed; the
+users keys and `['role', id, 'permissions']` are *(confirmed when built)*.
 
 | Key | Data | Refreshed after |
 |---|---|---|
@@ -187,7 +190,7 @@ Save; the request body is never a list of changes.
 | `['users', filters]` | a users page | any user save |
 | `['user', id]` | one user | that user's saves |
 | `['roles', page]`, `['roles', 'all']` | roles | role create, edit, delete |
-| `['role', id]` | one role | its edit |
+| `['role', id]` | one role | its edit (refreshed alone: unsaved ticks on its tabs are kept) |
 | `['role', id, 'menus']` | a role's menus | its menus save |
 | `['role', id, 'permissions']` | a role's permissions | its permissions save |
 | `['menus']` | the catalog tree | menu add, edit, (de)activate |
@@ -208,8 +211,13 @@ Save; the request body is never a list of changes.
 | `/menus` | Menus catalog |
 | any other address | goes to `/users` |
 
+The app runs inside a data router (`createBrowserRouter`, with one catch-all route around
+`App`'s routes), because only a data router lets a page stop a move before it happens.
+
 Each tab has its own address, so refresh, Back and shared links open the right tab. Leaving a
-tab or page with unsaved changes asks first. The sidebar is the same for every user and does
+tab or page with unsaved changes asks first (`UnsavedChangesGuard`: "You have unsaved changes on
+<tab>. Leave without saving?" [Stay] [Leave]); it covers moves inside the app, not closing or
+reloading the browser tab. The sidebar is the same for every user and does
 not call `/me/menus` (that endpoint is for `cce-insights-ui`'s sidebar).
 
 ---
