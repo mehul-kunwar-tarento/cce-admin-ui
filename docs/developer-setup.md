@@ -72,15 +72,17 @@ cce-admin-ui/
 │   ├── hooks/            one hook per api function
 │   ├── pages/            one file per screen
 │   ├── schemas/          Zod rules per form
-│   ├── test/             setup.ts, MSW server and handlers
+│   ├── test/             setup.ts, server.ts, handlers/, renderWithProviders.tsx
 │   ├── config.ts         the settings
+│   ├── queryClient.ts    the query cache settings
+│   ├── start.tsx         settings, then login, then the app
 │   ├── App.tsx           routes
-│   └── main.tsx          login, then render
+│   └── main.tsx          calls start()
 ├── Caddyfile, Dockerfile, .dockerignore
 ├── eslint.config.js, vite.config.ts, vitest.config.ts, tsconfig*.json
 └── .env.example
 ```
-*(folder contents confirmed when built)*
+`components/users/`, `roles/`, `menus/` and `schemas/` are filled by the screens as they are built.
 
 ## 6. Testing
 
@@ -89,10 +91,20 @@ cce-admin-ui/
 | Vitest | runs the tests (`*.test.ts`, `*.test.tsx` next to the code) |
 | jsdom | a browser inside Node, so components render without Chrome |
 | Testing Library | finds things the way a person does (a label, a button's name) and types and clicks with `user-event` |
-| MSW | a fake API: answers `/admin/v1/...` calls with the shapes and messages from the service's API reference, including errors such as 403 and 502 *(set up when built)* |
+| MSW | a fake API: answers `/admin/v1/...` calls with the shapes and messages from the service's API reference, including errors such as 403 and 502. MSW 2 (MSW 3 needs TypeScript 5.9 or newer and does not fit Vitest 4) |
 
 Tests replace the Keycloak login with a fixed test token inside the test setup only; the app
 itself has no such path.
+
+| File | Does |
+|---|---|
+| `src/test/setup.ts` | Fakes `src/auth/keycloak.ts` for every test (token `test-token`, username `superadmin`, `login` and `logout` as mocks); starts MSW and fails any call a test did not plan for; resets answers, mocks and `sessionStorage` after each test |
+| `src/test/server.ts` | The MSW server, answering `/me` as superadmin by default |
+| `src/test/handlers/<resource>.ts` | Answers per resource, written from the service's API reference, plus helpers for error answers (e.g. `meForbiddenByGateway()`) |
+| `src/test/renderWithProviders.tsx` | Draws a component inside the query cache (app settings, retries at once) and a router at a given address |
+
+A test changes an answer with `server.use(...)`; `keycloak.test.ts` tests the real login module
+with `vi.unmock`.
 
 Each screen has at least a happy-path test and one error-code test, and forms are tested by
 typing and submitting.

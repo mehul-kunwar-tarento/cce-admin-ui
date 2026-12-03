@@ -23,7 +23,7 @@ database: the shapes in §2 are the UI's view of the data. The database itself i
 | Base URL | `${VITE_API_BASE_URL}/admin/v1` (`VITE_API_BASE_URL` is empty, so the app's own address; a proxy forwards to the gateway) |
 | Headers | `Authorization: Bearer <token from keycloak-js>`, `Accept: application/json`, and `Content-Type: application/json` when there is a body |
 | Query parameters | Empty values are left out of the URL (an empty `facilityScope=` would match nobody) |
-| Functions | `apiGet`, `apiGetPage`, `apiPost`, `apiPut`, `apiPatch`, `apiDelete` *(confirmed when built)* |
+| Functions | `apiGet<T>(path, params?)`, `apiGetPage<T>(path, params?)`, `apiPost<T>(path, body?)`, `apiPut<T>(path, body)`, `apiPatch<T>(path, body)`, `apiDelete(path)`; class `ApiError` in the same file |
 
 ### What the client returns for each reply
 
@@ -38,7 +38,21 @@ database: the shapes in §2 are the UI's view of the data. The database itself i
 | A body that is not JSON, or no answer at all (e.g. the gateway is not running) | `ApiError` with code `NETWORK_ERROR`, message `Could not reach the server. Is the gateway running?` |
 
 `NETWORK_ERROR` and `HTTP_<status>` exist only in the UI. A 502 is read as
-`KEYCLOAK_SYNC_FAILED` only when the server's JSON says so.
+`KEYCLOAK_SYNC_FAILED` only when the server's JSON says so. A 2xx reply whose body is not JSON is
+also `NETWORK_ERROR` (something other than the service answered). A call with no answer has
+status `0`.
+
+### A 401
+
+A 401 (`UNAUTHENTICATED`, from the service or the gateway) means the token is no longer accepted,
+e.g. the Keycloak session ended elsewhere. The client sends the user to Keycloak to log in again
+and the call never finishes, so the screen keeps its spinner until the browser leaves; no error
+note is shown.
+
+If a second 401 comes within 60 s of that, the server refuses even a fresh token (e.g. a wrong
+audience setting). The client then stops sending the browser back and forth: the call fails with
+`ApiError UNAUTHENTICATED` and the server's message, shown in the red error note. The time of the
+last redirect is kept in the tab's `sessionStorage`.
 
 ---
 
@@ -47,6 +61,8 @@ database: the shapes in §2 are the UI's view of the data. The database itself i
 Field names and types follow `api-reference.md`. Dates are ISO-8601 strings (UTC).
 
 ### 2.1 Shared
+
+`Page` and `Me` are in `src/api/types.ts`; `ApiError` is in `src/api/client.ts`.
 
 ```ts
 interface Page<T> {
@@ -286,7 +302,8 @@ All under `/admin/v1`. Every call can also give 401, 403, 500 and `NETWORK_ERROR
 
 ## 4. Hooks
 
-One hook per api function. Pages use only hooks. *(names and keys confirmed when built)*
+One hook per api function. Pages use only hooks. `useMe` (`src/hooks/useMe.ts`) is built as listed;
+the other rows are *(confirmed when built)*.
 
 | Hook | Calls | Cache key | After success refreshes |
 |---|---|---|---|
@@ -323,7 +340,7 @@ refreshes, because the change is in the database.
 | HTTP | Code | Where it shows |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Top of the form, server's message (the browser checks simple rules first, so this is mostly server-only rules) |
-| 401 | `UNAUTHENTICATED` | The session is no longer valid: the user is sent to log in again |
+| 401 | `UNAUTHENTICATED` | The session is no longer valid: the user is sent to log in again, no note (§1, "A 401"). A second 401 within 60 s shows the server's message at the top instead |
 | 403 | `FORBIDDEN` | Inline note on the screen that made the call. The gateway's 403 (role not allowed) and the service's 403 (account not set up or not active) both show it, with the server's message |
 | 404 | `USER_NOT_FOUND`, `ROLE_NOT_FOUND`, `MENU_NOT_FOUND` | "No user / role / menu with id …" and a link back to the list |
 | 409 | `EMAIL_IN_USE`, `USERNAME_IN_USE`, `DUPLICATE_ROLE_NAME`, `DUPLICATE_MENU_KEY` | Under the field |

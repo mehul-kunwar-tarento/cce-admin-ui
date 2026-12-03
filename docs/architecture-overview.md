@@ -87,15 +87,17 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 |---|---|
 | `src/auth/` | `keycloak.ts`: login, token refresh, sign out |
 | `src/api/` | `client.ts`, `types.ts`, and `me.ts`, `users.ts`, `roles.ts`, `roleMenus.ts`, `rolePermissions.ts`, `menus.ts` |
-| `src/hooks/` | `useMe`, `useUsers`, `useRoles`, `useAllRoles`, … *(names confirmed when built)* |
+| `src/hooks/` | `useMe`; `useUsers`, `useRoles`, `useAllRoles`, … *(names confirmed when built)* |
 | `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts` |
 | `src/components/layout/` | `Sidebar`, `Header`, `Layout` |
 | `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog` |
 | `src/components/users/`, `roles/`, `menus/` | The pieces of each area's screens |
-| `src/pages/` | `UsersPage`, `NewUserPage`, `UserPage`, `RolesPage`, `RoleDetailPage`, `MenusPage`, `LoginFailed` |
+| `src/pages/` | `UsersPage`, `NewUserPage`, `UserPage`, `RolesPage`, `RoleDetailPage`, `MenusPage`, `LoginFailed`, `MissingSetting` |
 | `src/context/` | Shared React context, if a screen needs it |
 | `src/config.ts` | The four settings, read when the app is built |
-| `src/test/` | Test setup, the MSW server and its handlers |
+| `src/queryClient.ts` | The query cache and its settings (§6) |
+| `src/start.tsx` | Start-up: settings, then login, then the app (§8); `main.tsx` only calls it |
+| `src/test/` | `setup.ts` (the fake login and the MSW server for every test), `server.ts`, `handlers/` (one file per resource), `renderWithProviders.tsx` |
 
 ### Layer responsibilities
 - **Pages** decide what to show. They never import from `api/` and never call `fetch`.
@@ -109,6 +111,7 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 
 ```
 App
+├── MissingSetting                   (shown instead of the app when a required setting is missing)
 ├── LoginFailed                      (shown instead of the app when Keycloak can't be reached)
 └── Layout
     ├── Sidebar                      Users · Roles · Menus (fixed)
@@ -171,10 +174,12 @@ Save; the request body is never a list of changes.
 
 ### Query settings
 - Data counts as fresh for 30 s; switching browser tabs does not reload it.
-- A failed read is not retried when the error is a 4xx (a 403 or 404 won't change on retry).
+- A failed read is not retried when the error is a 4xx (a 403 or 404 won't change on retry). Any other failed read (no answer, 5xx) is retried once.
 - Saves are never retried automatically.
 
-### Query keys *(confirmed when built)*
+### Query keys
+
+`['me']` is built as listed; the other keys are *(confirmed when built)*.
 
 | Key | Data | Refreshed after |
 |---|---|---|
@@ -201,6 +206,7 @@ Save; the request body is never a list of changes.
 | `/roles/:id` | Role detail, Menus tab |
 | `/roles/:id/permissions` | Role detail, Permissions tab |
 | `/menus` | Menus catalog |
+| any other address | goes to `/users` |
 
 Each tab has its own address, so refresh, Back and shared links open the right tab. Leaving a
 tab or page with unsaved changes asks first. The sidebar is the same for every user and does
@@ -213,8 +219,11 @@ not call `/me/menus` (that endpoint is for `cce-insights-ui`'s sidebar).
 - Before anything renders, keycloak-js sends the browser to Keycloak's own login page (realm `cce`, client `cce-admin-ui`, Authorization Code + PKCE with S256). The app never sees the password.
 - Back from Keycloak, the app has a token and renders.
 - Every 60 s the token is refreshed if it expires within 70 s; if the refresh fails, the user is sent to log in again.
-- **Sign out** ends the Keycloak session and returns to the login page.
-- If Keycloak can't be reached, a "Login failed" page with Retry is shown. The app is never shown without a login, and there is no setting or token that skips it.
+- **Sign out** ends the Keycloak session and returns to the login page. Back can't show the app afterwards: when the browser shows a saved copy of a page (its back/forward cache), the app loads it again, so the login check runs.
+- If Keycloak can't be reached, a "Login failed" page with Retry is shown; Retry loads the page again (a keycloak-js object can start only once). The app is never shown without a login, and there is no setting or token that skips it.
+- If `VITE_KEYCLOAK_REALM` is missing, the app shows "Missing setting VITE_KEYCLOAK_REALM" and stops, before trying to log in.
+- A 401 on any call sends the user to log in again (at most once a minute; see [api-integration.md §1](api-integration.md#a-401)).
+- Start-up is in `src/start.tsx`: read the settings, log in, then render. `src/auth/keycloak.ts` holds `initAuth`, `getToken`, `getUsername`, `login` and `logout`.
 - Open the app as `http://localhost:3002`, not `127.0.0.1:3002`: the `cce-admin-ui` client accepts only logins that return to `http://localhost:3002/*`.
 
 ---
@@ -226,12 +235,16 @@ what to show from `code`. Details: [api-integration.md §5](api-integration.md#5
 
 | Code | Shown as |
 |---|---|
-| `FORBIDDEN` | An inline note on the screen that made the call: "You don't have permission to … Ask an administrator if you need access." Never a full-page error |
+| `UNAUTHENTICATED` (401) | Nothing: the user is sent to log in again. A second 401 within 60 s shows the server's message instead |
+| `FORBIDDEN` | An inline note on the screen that made the call: "You don't have permission to … Ask an administrator if you need access.", with the server's own words underneath in small grey text. Never a full-page error |
 | `KEYCLOAK_SYNC_FAILED` (502) | The amber `SyncFailedBanner`: heading "Keycloak or gateway step failed", the server's message word for word (it says what was saved and what to do), and a Re-sync button where a re-sync helps |
 | `EMAIL_IN_USE`, `USERNAME_IN_USE`, `DUPLICATE_ROLE_NAME`, `DUPLICATE_MENU_KEY` | Under the form field it belongs to |
 | `VALIDATION_ERROR` and other 4xx | At the top of the form, the server's message |
 | `NETWORK_ERROR` | "Could not reach the server. Is the gateway running?" |
 | `INTERNAL_ERROR` | The server's message, which carries a reference id to give to the team |
+
+Pages show a read's state through `QueryState`: the spinner, the notice for the error (by the
+table above, `ErrorNotice` for any other code) inside the page, or the content.
 
 The header copes with its own errors: if `/me` fails, it shows the username from the token and a
 short note, and the rest of the app keeps working.

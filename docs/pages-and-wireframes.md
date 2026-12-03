@@ -5,7 +5,7 @@ wireframe, and what each button and message does. Types and endpoints: [api-inte
 
 Rules that hold on every screen:
 - A save button is disabled and shows "Saving…" until the server answers; nothing changes on screen before that.
-- A 403 shows the inline note "You don't have permission to <action>. Ask an administrator if you need access." in place of the content.
+- A 403 shows the inline note "You don't have permission to <action>. Ask an administrator if you need access." in place of the content, with the server's own words underneath in small grey text. The page's heading, the sidebar and the header stay.
 - A 502 `KEYCLOAK_SYNC_FAILED` shows the amber `SyncFailedBanner` with the server's message.
 - Messages from the server are shown as sent.
 
@@ -40,8 +40,9 @@ Rules that hold on every screen:
 ```
 
 ### Behaviour
-- The sidebar is the same for every user and needs no API call.
-- Header from `/me`: `username · ROLE_A, ROLE_B`.
+- The sidebar is the same for every user and needs no API call. The open screen's link is highlighted.
+- `/` and any unknown address go to `/users`.
+- Header from `/me`: `username · ROLE_A, ROLE_B`; a user with no roles shows `username · no roles`. While `/me` is loading, the username from the token.
 - `/me` refused by the gateway (403): the username from the token and "Roles not available (no permission for /admin/v1/me)". Any other failure: the username from the token and "Profile could not be loaded". The rest of the app works either way. A role saved before `GET /admin/v1/me/**` became the default may lack it; give it that row on its Permissions tab.
 - Sign out ends the Keycloak session.
 
@@ -55,6 +56,20 @@ Shown instead of the app when Keycloak can't be reached during start-up.
 │  Login failed                            │
 │  Could not reach the login server.       │
 │                               [Retry]    │
+└──────────────────────────────────────────┘
+```
+**Retry** loads the page again, which starts the login from the beginning.
+
+### Missing setting
+
+Shown instead of the app, before any login, when `VITE_KEYCLOAK_REALM` was not set when the app
+was built (or `npm run dev` started).
+```
+┌──────────────────────────────────────────┐
+│  The admin console can't start           │
+│  Missing setting VITE_KEYCLOAK_REALM     │
+│  Add it to the app's settings, then      │
+│  build or start the app again.           │
 └──────────────────────────────────────────┘
 ```
 

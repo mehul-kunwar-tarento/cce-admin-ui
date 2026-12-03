@@ -1,0 +1,62 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test, vi } from 'vitest';
+import { App } from '../../App';
+import { logout } from '../../auth/keycloak';
+import { meForbiddenByGateway, meNetworkError } from '../../test/handlers/me';
+import { renderWithProviders } from '../../test/renderWithProviders';
+import { server } from '../../test/server';
+import { Header } from './Header';
+
+// The sidebar and Sign out must keep working whatever /me answers
+async function expectShellStillWorks() {
+  const user = userEvent.setup();
+  expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Roles' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Menus' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('link', { name: 'Roles' }));
+  expect(await screen.findByRole('heading', { name: 'Roles' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+  expect(vi.mocked(logout)).toHaveBeenCalledTimes(1);
+}
+
+describe('Header', () => {
+  test('shows username and roles from /me', async () => {
+    renderWithProviders(<Header />);
+
+    expect(await screen.findByText('superadmin · SUPER_ADMIN')).toBeInTheDocument();
+  });
+
+  test('403 on /me', async () => {
+    server.use(meForbiddenByGateway());
+    renderWithProviders(<App />, '/users');
+
+    expect(
+      await screen.findByText('Roles not available (no permission for /admin/v1/me)'),
+    ).toBeInTheDocument();
+    // The username comes from the token
+    expect(screen.getByText('superadmin')).toBeInTheDocument();
+    expect(screen.queryByText(/SUPER_ADMIN/)).not.toBeInTheDocument();
+    await expectShellStillWorks();
+  });
+
+  test('network error on /me', async () => {
+    server.use(meNetworkError());
+    renderWithProviders(<App />, '/users');
+
+    expect(await screen.findByText('Profile could not be loaded')).toBeInTheDocument();
+    expect(screen.getByText('superadmin')).toBeInTheDocument();
+    await expectShellStillWorks();
+  });
+
+  test('Sign out calls logout', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Header />);
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(vi.mocked(logout)).toHaveBeenCalledTimes(1);
+  });
+});
