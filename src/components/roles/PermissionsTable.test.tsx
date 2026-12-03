@@ -98,6 +98,8 @@ describe('PermissionsTable', () => {
     expect(box('URI pattern', 2)).toHaveValue('/admin/v1/users');
     expect(box('Description', 2)).toHaveValue('List users');
     expect(box('Category', 2)).toHaveValue('Users');
+    expect(box('Description', 2)).toHaveAttribute('title', 'List users');
+    expect(box('Description', 1)).not.toHaveAttribute('title');
     expect(
       screen.getByText(
         'Every role must keep a GET row that opens /admin/v1/me/menus, e.g. GET /admin/v1/me/** (new roles get this automatically).',
@@ -116,7 +118,7 @@ describe('PermissionsTable', () => {
     expect(box('URI pattern', 3)).toHaveAccessibleDescription(
       'Duplicate of row 1: only the first is saved.',
     );
-    expect(box('URI pattern', 1)).not.toHaveAccessibleDescription();
+    expect(box('URI pattern', 1)).not.toHaveAccessibleDescription(/Duplicate/);
   });
 
   test('unchanged and reordered keep save disabled', async () => {
@@ -396,6 +398,9 @@ describe('Permissions tab', () => {
     expect(box('URI pattern', 1)).toHaveValue('/admin/v1/**');
     expect(box('URI pattern', 1)).toBeDisabled();
     expect(method(1)).toBeDisabled();
+    // A locked box can't be clicked into, so its whole text is in its tooltip
+    expect(box('Description', 2)).toHaveAttribute('title', 'Create admin resources');
+    expect(box('Category', 2)).toHaveAttribute('title', 'Admin');
     expect(screen.queryByRole('button', { name: '+ Add row' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove row 1' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save permissions' })).not.toBeInTheDocument();

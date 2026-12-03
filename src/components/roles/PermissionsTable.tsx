@@ -5,7 +5,7 @@ import type { UseFormRegister } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Permission, PermissionInput, Role } from '../../api/types';
 import { HTTP_METHODS, permissionsSchema } from '../../schemas/permission';
-import type { PermissionsValues } from '../../schemas/permission';
+import type { PermissionFormRow, PermissionsValues } from '../../schemas/permission';
 import { FieldError } from '../shared/FieldError';
 import { CELL_INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../shared/formStyles';
 import { UnsavedChangesGuard } from '../shared/UnsavedChangesGuard';
@@ -75,11 +75,12 @@ export function PermissionsTable({
       <form onSubmit={form.handleSubmit(submit)} onChange={onEdit} noValidate className="mt-3">
         {/* One switch locks every box and button inside: while saving, and for a system role */}
         <fieldset disabled={saving || !editable} className="min-w-0">
-          <table className="w-full text-sm">
+          {/* Fixed widths, so Description gets the room that is left */}
+          <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="text-left text-xs font-medium text-gray-500">
                 <th className="w-28 py-1 pr-2">Method</th>
-                <th className="py-1 pr-2">URI pattern</th>
+                <th className="w-64 py-1 pr-2">URI pattern</th>
                 <th className="py-1 pr-2">Description</th>
                 <th className="w-40 py-1 pr-2">Category</th>
                 <th className="w-8 py-1">
@@ -96,6 +97,7 @@ export function PermissionsTable({
                   patternError={errors.permissions?.[index]?.uriPattern?.message}
                   categoryError={errors.permissions?.[index]?.resourceCategory?.message}
                   duplicateOf={duplicates[index]}
+                  values={current[index]}
                   editable={editable}
                   onRemove={removeRow}
                 />
@@ -128,6 +130,7 @@ interface PermissionRowLineProps {
   patternError?: string;
   categoryError?: string;
   duplicateOf: number | null | undefined; // undefined for a moment while a row is added
+  values: PermissionFormRow | undefined; // what the row's boxes hold now
   editable: boolean;
   onRemove: (index: number) => void;
 }
@@ -138,6 +141,7 @@ function PermissionRowLine({
   patternError,
   categoryError,
   duplicateOf,
+  values,
   editable,
   onRemove,
 }: PermissionRowLineProps) {
@@ -164,6 +168,7 @@ function PermissionRowLine({
           aria-label={`URI pattern, row ${number}`}
           aria-invalid={patternError !== undefined}
           aria-describedby={patternNotes}
+          title={fullText(values, 'uriPattern')}
           autoComplete="off"
           className={`font-mono ${CELL_INPUT}`}
         />
@@ -174,6 +179,7 @@ function PermissionRowLine({
         <input
           {...register(`permissions.${index}.description`)}
           aria-label={`Description, row ${number}`}
+          title={fullText(values, 'description')}
           autoComplete="off"
           className={CELL_INPUT}
         />
@@ -184,6 +190,7 @@ function PermissionRowLine({
           aria-label={`Category, row ${number}`}
           aria-invalid={categoryError !== undefined}
           aria-describedby={`permission-${index}-category-error`}
+          title={fullText(values, 'resourceCategory')}
           autoComplete="off"
           className={CELL_INPUT}
         />
@@ -194,6 +201,17 @@ function PermissionRowLine({
       </td>
     </tr>
   );
+}
+
+type TextColumn = 'uriPattern' | 'description' | 'resourceCategory';
+
+// The box's whole text as its tooltip: a long value is cut off on screen, and a locked box
+// can't be clicked into to read the rest
+function fullText(values: PermissionFormRow | undefined, column: TextColumn): string | undefined {
+  if (values === undefined || values[column] === '') {
+    return undefined;
+  }
+  return values[column];
 }
 
 function rowClass(duplicateOf: number | null | undefined): string {

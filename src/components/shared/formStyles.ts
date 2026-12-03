@@ -8,6 +8,6 @@ export const SECONDARY_BUTTON =
   'rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50';
 export const DANGER_BUTTON =
   'rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50';
-// A box inside a table cell: as wide as the cell, no space above
+// A box inside a table cell: as wide as the cell, no space above, grey while locked
 export const CELL_INPUT =
-  'block w-full rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none aria-[invalid=true]:border-red-400';
+  'block w-full rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none aria-[invalid=true]:border-red-400 disabled:bg-gray-50 disabled:text-gray-600';
