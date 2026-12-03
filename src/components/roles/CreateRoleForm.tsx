@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent } from 'react';
+import { InformationCircleIcon } from '@heroicons/react/24/outline';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { UseMutationResult } from '@tanstack/react-query';
@@ -74,9 +75,12 @@ export function CreateRoleForm() {
       <h2 className="text-base font-semibold text-gray-900">New role</h2>
       <form onSubmit={form.handleSubmit(create)} noValidate className="mt-3 space-y-3">
         <div>
-          <label htmlFor="role-name" className={LABEL}>
-            Name
-          </label>
+          <div className="flex items-center gap-1">
+            <label htmlFor="role-name" className={LABEL}>
+              Name
+            </label>
+            <NameInfo />
+          </div>
           <input
             id="role-name"
             {...nameField}
@@ -86,10 +90,6 @@ export function CreateRoleForm() {
             aria-describedby="role-name-warning role-name-error"
             className={INPUT}
           />
-          <p id="role-name-warning" className="mt-1 text-xs text-amber-700">
-            <span aria-hidden="true">⚠ </span>
-            {NAME_WARNING}
-          </p>
           <FieldError id="role-name-error" message={errors.name?.message} />
         </div>
         <div>
@@ -125,6 +125,44 @@ export function CreateRoleForm() {
       <CreatedMessage name={createdName} />
       <NotSyncedNotice notSynced={notSynced} />
     </div>
+  );
+}
+
+// The name's warning behind an ⓘ: shown while the pointer is on it or it has keyboard focus.
+// The Name box is described by the same text, so a screen reader reads it there too.
+function NameInfo() {
+  const [open, setOpen] = useState(false);
+
+  function closeOnEscape(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'Escape') {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <span className="relative inline-flex">
+      <button
+        type="button"
+        aria-label="About the name"
+        aria-describedby="role-name-warning"
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={closeOnEscape}
+        className="text-gray-400 hover:text-gray-600"
+      >
+        <InformationCircleIcon aria-hidden="true" className="h-4 w-4" />
+      </button>
+      <span
+        id="role-name-warning"
+        role="tooltip"
+        hidden={!open}
+        className="absolute left-6 top-0 z-10 w-72 rounded-md bg-gray-900 px-2.5 py-1.5 text-xs text-white shadow"
+      >
+        {NAME_WARNING}
+      </span>
+    </span>
   );
 }
 

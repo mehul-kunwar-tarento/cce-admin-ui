@@ -39,11 +39,27 @@ async function fillAndCreate(name: string, displayName: string) {
 }
 
 describe('CreateRoleForm', () => {
-  test('warning visible', () => {
+  test('warning behind the info button', async () => {
+    const user = userEvent.setup();
     renderWithProviders(<CreateRoleForm />);
+    const info = screen.getByRole('button', { name: 'About the name' });
+    const tooltip = screen.getByRole('tooltip', { hidden: true });
 
-    expect(screen.getByText(NAME_WARNING)).toBeInTheDocument();
+    expect(tooltip).toHaveTextContent(NAME_WARNING);
+    expect(tooltip).not.toBeVisible();
+    // A screen reader hears it on the Name box without hovering
     expect(nameBox()).toHaveAccessibleDescription(NAME_WARNING);
+
+    await user.hover(info);
+    expect(tooltip).toBeVisible();
+    await user.unhover(info);
+    expect(tooltip).not.toBeVisible();
+
+    await user.tab();
+    expect(info).toHaveFocus();
+    expect(tooltip).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(tooltip).not.toBeVisible();
   });
 
   test('creates role in capitals', async () => {

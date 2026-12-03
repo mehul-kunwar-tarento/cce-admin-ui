@@ -225,8 +225,9 @@ alice                                     ACTIVE   Created 19 Nov 2026 · Last l
 ```
 Roles
 ┌ New role ─────────────────────────────────────────────────────────────────┐
-│ Name *         [FACILITY_ADMIN]  ⚠ The name can never be changed. It is   │
-│                                    used in Keycloak and the gateway.      │
+│ Name * ⓘ       [FACILITY_ADMIN]                                           │
+│          └ on hover / focus: "The name can never be changed. It is used   │
+│            in Keycloak and the gateway."                                  │
 │ Display name * [Facility admin]                                           │
 │ Description    [Runs one facility]                       [Create role]    │
 └───────────────────────────────────────────────────────────────────────────┘
@@ -238,6 +239,7 @@ NURSE              Nurse             —                            [Open]
 ```
 
 ### Behaviour
+- The ⓘ next to Name shows "The name can never be changed. It is used in Keycloak and the gateway." while the pointer is on it or it has keyboard focus (Esc hides it); a screen reader also hears it on the Name box. No screen offers a rename: the role page shows the name as text, and its Details box sends only display name and description.
 - Name is turned into capitals as it is typed; the browser checks `^[A-Z][A-Z0-9_]*$`, at most 100, and a display name that is not blank, at most 255. A form that fails these sends nothing.
 - Every new role gets one permission from the server, `GET /admin/v1/me/**` (opens `/me` and `/me/menus`).
 - The page number is in the address (`/roles?page=2`). **Open** goes to `/roles/:id`.
