@@ -101,6 +101,26 @@ describe('RoleDetailPage', () => {
     expect(router.state.location.pathname).toBe('/users');
   });
 
+  test('asks before leaving the Permissions tab with unsaved edits', async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<App />, `/roles/${DOCTOR.id}/permissions`);
+    const description = await screen.findByRole('textbox', { name: 'Description, row 1' });
+    await user.type(description, 'Header and sidebar');
+
+    await user.click(tab('Menus'));
+
+    const question = screen.getByRole('dialog', { name: 'Unsaved changes' });
+    expect(question).toHaveAccessibleDescription(
+      'You have unsaved changes on Permissions. Leave without saving?',
+    );
+    await user.click(within(question).getByRole('button', { name: 'Stay' }));
+
+    expect(router.state.location.pathname).toBe(`/roles/${DOCTOR.id}/permissions`);
+    expect(screen.getByRole('textbox', { name: 'Description, row 1' })).toHaveValue(
+      'Header and sidebar',
+    );
+  });
+
   test('no question without changes', async () => {
     const user = userEvent.setup();
     const { router } = renderWithProviders(<App />, `/roles/${DOCTOR.id}`);

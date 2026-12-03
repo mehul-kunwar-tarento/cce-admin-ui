@@ -216,7 +216,9 @@ interface PermissionInput {      // one row in the save body
   resourceCategory: string | null;
 }
 ```
-Save body: `{permissions: PermissionInput[]}` (full set).
+Save body: `{permissions: PermissionInput[]}` (full set). The app sends each row cleaned: pattern,
+description and category trimmed, a blank description or category as `null`. The server cleans
+the same way, so both sides agree on whether a list is "the same as now".
 
 ### 2.7 Menus
 
@@ -303,9 +305,9 @@ All under `/admin/v1`. Every call can also give 401, 403, 500 and `NETWORK_ERROR
 ## 4. Hooks
 
 One hook per api function. Pages use only hooks. Built as listed: `useMe` (`src/hooks/useMe.ts`),
-the role hooks (`useRoles.ts`), `useRoleMenus` and `useSaveRoleMenus` (`useRoleMenus.ts`) and
-`useMenuTree` (`useMenuTree.ts`). The users, permissions and menu-save rows are *(confirmed when
-built)*.
+the role hooks (`useRoles.ts`), `useRoleMenus` and `useSaveRoleMenus` (`useRoleMenus.ts`),
+`useRolePermissions` and `useSavePermissions` (`useRolePermissions.ts`) and `useMenuTree`
+(`useMenuTree.ts`). The users and menu-save rows are *(confirmed when built)*.
 
 | Hook | Calls | Cache key | After success refreshes |
 |---|---|---|---|
@@ -327,7 +329,7 @@ built)*.
 | `useRoleMenus(id)` | GET `/roles/{id}/menus` | `['role', id, 'menus']` | — |
 | `useSaveRoleMenus` | PUT `/roles/{id}/menus` | — | `['role', id, 'menus']` |
 | `useRolePermissions(id)` | GET `/roles/{id}/permissions` | `['role', id, 'permissions']` | — |
-| `useSavePermissions` | PUT `/roles/{id}/permissions` | — | `['role', id, 'permissions']` |
+| `useSavePermissions` | PUT `/roles/{id}/permissions` | — | `['role', id, 'permissions']`, also after a 502 |
 | `useMenuTree` | GET `/menus` | `['menus']` | — |
 | `useCreateMenu` | POST `/menus` | — | `['menus']` |
 | `useUpdateMenu` | PUT `/menus/{id}` | — | `['menus']` |
@@ -338,7 +340,8 @@ waits for these refreshes, so its button stays pending until the fresh data is o
 
 Saves take their ids when called, not when the hook is created, e.g.
 `useUpdateRole().mutate({ id, changes })`, `useDeleteRole().mutate(roleId)`,
-`useSyncRole().mutate(roleId)`, `useSaveRoleMenus().mutate({ roleId, menuIds })`. Screens that
+`useSyncRole().mutate(roleId)`, `useSaveRoleMenus().mutate({ roleId, menuIds })`,
+`useSavePermissions().mutate({ roleId, permissions })`. Screens that
 need the answer before moving on use `mutateAsync` and `try` / `catch`.
 
 ---
