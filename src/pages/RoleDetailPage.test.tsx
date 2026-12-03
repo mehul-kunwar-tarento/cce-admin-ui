@@ -36,7 +36,8 @@ describe('RoleDetailPage', () => {
 
   test('system role is read only', async () => {
     const recorded = recordRequests('put', '*/admin/v1/roles/:id');
-    server.use(recorded.handler);
+    const recordedMenus = recordRequests('put', '*/admin/v1/roles/:id/menus');
+    server.use(recorded.handler, recordedMenus.handler);
     const user = userEvent.setup();
     renderWithProviders(<App />, `/roles/${SUPER_ADMIN_ROLE.id}`);
 
@@ -53,6 +54,62 @@ describe('RoleDetailPage', () => {
     expect(screen.queryByRole('heading', { name: 'Delete role' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete role' })).not.toBeInTheDocument();
     expect(recorded.urls).toHaveLength(0);
+
+    // Menus tab: every box disabled and unticked, with the note, and no Save
+    expect(
+      await screen.findByText(
+        "System role: its menus can't be changed. SUPER_ADMIN has no insights-ui menus on purpose; give the person a second role for those.",
+      ),
+    ).toBeInTheDocument();
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes).toHaveLength(6);
+    for (const box of boxes) {
+      expect(box).toBeDisabled();
+      expect(box).not.toBeChecked();
+    }
+    await user.click(boxes[0]);
+    expect(boxes[0]).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Save menus' })).not.toBeInTheDocument();
+    expect(recordedMenus.urls).toHaveLength(0);
+  });
+
+  test('asks before leaving with unsaved changes', async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<App />, `/roles/${DOCTOR.id}`);
+    await user.click(await screen.findByRole('checkbox', { name: 'Compliance' }));
+
+    await user.click(tab('Permissions'));
+
+    const question = screen.getByRole('dialog', { name: 'Unsaved changes' });
+    expect(question).toHaveAccessibleDescription(
+      'You have unsaved changes on Menus. Leave without saving?',
+    );
+    await user.click(within(question).getByRole('button', { name: 'Stay' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/roles/${DOCTOR.id}`);
+    expect(screen.getByRole('checkbox', { name: 'Compliance' })).toBeChecked();
+
+    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', {
+        name: 'Leave',
+      }),
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/users');
+  });
+
+  test('no question without changes', async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<App />, `/roles/${DOCTOR.id}`);
+    await screen.findByRole('checkbox', { name: 'Compliance' });
+
+    await user.click(tab('Permissions'));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/roles/${DOCTOR.id}/permissions`);
   });
 
   test('unknown id', async () => {
