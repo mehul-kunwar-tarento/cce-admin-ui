@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import type { UseFormRegister } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { Permission, PermissionInput } from '../../api/types';
+import type { Permission, PermissionInput, Role } from '../../api/types';
 import { HTTP_METHODS, permissionsSchema } from '../../schemas/permission';
 import type { PermissionsValues } from '../../schemas/permission';
 import { FieldError } from '../shared/FieldError';
@@ -16,12 +17,25 @@ const PATTERN_HINT =
   '* matches one part of a path, ** any number of parts (e.g. /admin/v1/users/** covers /admin/v1/users/123/roles)';
 
 interface PermissionsTableProps {
-  loaded: Permission[]; // the role's rows as last read from the server
+  role: Role;
+  loaded: Permission[]; // the role's rows as read when the table was drawn
+  saving: boolean;
+  syncing: boolean;
   onSave: (permissions: PermissionInput[]) => void;
   onEdit: () => void;
+  syncButton: (changed: boolean) => ReactNode; // drawn next to Save; it needs to know about edits
 }
 
-export function PermissionsTable({ loaded, onSave, onEdit }: PermissionsTableProps) {
+export function PermissionsTable({
+  role,
+  loaded,
+  saving,
+  syncing,
+  onSave,
+  onEdit,
+  syncButton,
+}: PermissionsTableProps) {
+  const editable = !role.isSystem;
   const form = useForm<PermissionsValues>({
     resolver: zodResolver(permissionsSchema),
     defaultValues: { permissions: toFormRows(loaded) },
@@ -29,10 +43,12 @@ export function PermissionsTable({ loaded, onSave, onEdit }: PermissionsTablePro
   const rows = useFieldArray({ control: form.control, name: 'permissions' });
   // The rows as they are now; the table is drawn again on every change
   const current = useWatch({ control: form.control, name: 'permissions' });
-  const start = useMemo(() => cleanRows(toFormRows(loaded)), [loaded]);
+  // What the table started from, kept as it was: the form keeps its starting values the same way
+  const [start] = useState(() => cleanRows(toFormRows(loaded)));
   const changed = !sameRows(cleanRows(current), start);
   const duplicates = duplicateOf(current);
   const errors = form.formState.errors;
+  const empty = rows.fields.length === 0;
 
   function submit(values: PermissionsValues) {
     onSave(cleanRows(values.permissions));
@@ -50,40 +66,56 @@ export function PermissionsTable({ loaded, onSave, onEdit }: PermissionsTablePro
 
   return (
     <div className="rounded-md border border-gray-200 bg-white p-4">
-      <p className="text-sm text-gray-700">{ME_MENUS_HINT}</p>
+      <h2 className="text-base font-semibold text-gray-900">Permissions for {role.name}</h2>
+      <p className="text-xs text-gray-500">
+        Which APIs this role's users may call; the gateway enforces it.
+      </p>
+      <p className="mt-2 text-sm text-gray-700">{ME_MENUS_HINT}</p>
       {/* Typing in any box or picking a method bubbles up here */}
       <form onSubmit={form.handleSubmit(submit)} onChange={onEdit} noValidate className="mt-3">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs font-medium text-gray-500">
-              <th className="w-28 py-1 pr-2">Method</th>
-              <th className="py-1 pr-2">URI pattern</th>
-              <th className="py-1 pr-2">Description</th>
-              <th className="w-40 py-1 pr-2">Category</th>
-              <th className="w-8 py-1">
-                <span className="sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.fields.map((field, index) => (
-              <PermissionRowLine
-                key={field.id}
-                index={index}
-                register={form.register}
-                patternError={errors.permissions?.[index]?.uriPattern?.message}
-                categoryError={errors.permissions?.[index]?.resourceCategory?.message}
-                duplicateOf={duplicates[index]}
-                onRemove={removeRow}
-              />
-            ))}
-          </tbody>
-        </table>
-        <button type="button" onClick={addRow} className={`mt-2 ${SECONDARY_BUTTON}`}>
-          + Add row
-        </button>
+        {/* One switch locks every box and button inside: while saving, and for a system role */}
+        <fieldset disabled={saving || !editable} className="min-w-0">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs font-medium text-gray-500">
+                <th className="w-28 py-1 pr-2">Method</th>
+                <th className="py-1 pr-2">URI pattern</th>
+                <th className="py-1 pr-2">Description</th>
+                <th className="w-40 py-1 pr-2">Category</th>
+                <th className="w-8 py-1">
+                  <span className="sr-only">Remove</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.fields.map((field, index) => (
+                <PermissionRowLine
+                  key={field.id}
+                  index={index}
+                  register={form.register}
+                  patternError={errors.permissions?.[index]?.uriPattern?.message}
+                  categoryError={errors.permissions?.[index]?.resourceCategory?.message}
+                  duplicateOf={duplicates[index]}
+                  editable={editable}
+                  onRemove={removeRow}
+                />
+              ))}
+            </tbody>
+          </table>
+          <AddRowButton editable={editable} onClick={addRow} />
+        </fieldset>
         <p className="mt-2 text-xs text-gray-500">{PATTERN_HINT}</p>
-        <SaveLine empty={rows.fields.length === 0} changed={changed} />
+        <div className="mt-4 flex items-center justify-end gap-3">
+          <EmptyNote empty={empty} />
+          {syncButton(changed)}
+          <SaveButton
+            editable={editable}
+            empty={empty}
+            changed={changed}
+            saving={saving}
+            syncing={syncing}
+          />
+        </div>
       </form>
       <UnsavedChangesGuard when={changed} tabName="Permissions" />
     </div>
@@ -96,6 +128,7 @@ interface PermissionRowLineProps {
   patternError?: string;
   categoryError?: string;
   duplicateOf: number | null | undefined; // undefined for a moment while a row is added
+  editable: boolean;
   onRemove: (index: number) => void;
 }
 
@@ -105,6 +138,7 @@ function PermissionRowLine({
   patternError,
   categoryError,
   duplicateOf,
+  editable,
   onRemove,
 }: PermissionRowLineProps) {
   const number = index + 1;
@@ -156,14 +190,7 @@ function PermissionRowLine({
         <FieldError id={`permission-${index}-category-error`} message={categoryError} />
       </td>
       <td className="py-1 align-top">
-        <button
-          type="button"
-          onClick={() => onRemove(index)}
-          aria-label={`Remove row ${number}`}
-          className="px-1 py-1 text-gray-500 hover:text-red-700"
-        >
-          ✕
-        </button>
+        <RemoveButton editable={editable} number={number} onClick={() => onRemove(index)} />
       </td>
     </tr>
   );
@@ -187,15 +214,66 @@ function DuplicateMark({ id, duplicateOf }: { id: string; duplicateOf: number | 
   );
 }
 
-// Save is off while the rows save the same thing as now, and when there are none
-function SaveLine({ empty, changed }: { empty: boolean; changed: boolean }) {
+interface RemoveButtonProps {
+  editable: boolean;
+  number: number;
+  onClick: () => void;
+}
+
+// A system role's rows can't be changed: no ✕, no Add, no Save
+function RemoveButton({ editable, number, onClick }: RemoveButtonProps) {
+  if (!editable) {
+    return null;
+  }
   return (
-    <div className="mt-4 flex items-center justify-end gap-3">
-      <EmptyNote empty={empty} />
-      <button type="submit" disabled={empty || !changed} className={PRIMARY_BUTTON}>
-        Save permissions
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Remove row ${number}`}
+      className="px-1 py-1 text-gray-500 hover:text-red-700"
+    >
+      ✕
+    </button>
+  );
+}
+
+function AddRowButton({ editable, onClick }: { editable: boolean; onClick: () => void }) {
+  if (!editable) {
+    return null;
+  }
+  return (
+    <button type="button" onClick={onClick} className={`mt-2 ${SECONDARY_BUTTON}`}>
+      + Add row
+    </button>
+  );
+}
+
+interface SaveButtonProps {
+  editable: boolean;
+  empty: boolean;
+  changed: boolean;
+  saving: boolean;
+  syncing: boolean;
+}
+
+// Save is off while the rows save the same thing as now, when there are none, and while the
+// server is still answering a Save or a Re-sync
+function SaveButton({ editable, empty, changed, saving, syncing }: SaveButtonProps) {
+  if (!editable) {
+    return null;
+  }
+  let label = 'Save permissions';
+  if (saving) {
+    label = 'Saving…';
+  }
+  return (
+    <button
+      type="submit"
+      disabled={empty || !changed || saving || syncing}
+      className={PRIMARY_BUTTON}
+    >
+      {label}
+    </button>
   );
 }
 
