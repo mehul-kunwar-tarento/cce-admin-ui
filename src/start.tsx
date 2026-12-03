@@ -1,11 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { initAuth } from './auth/keycloak';
 import { readConfig } from './config';
 import type { AppConfig } from './config';
 import { LoginFailed } from './pages/LoginFailed';
 import { MissingSetting } from './pages/MissingSetting';
+import { createQueryClient } from './queryClient';
 
 // A Keycloak object can start only once, so trying again means loading the page again
 function reloadPage() {
@@ -41,7 +44,11 @@ export async function start(container: HTMLElement): Promise<void> {
 
   root.render(
     <StrictMode>
-      <App />
+      <QueryClientProvider client={createQueryClient()}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </QueryClientProvider>
     </StrictMode>,
   );
 }

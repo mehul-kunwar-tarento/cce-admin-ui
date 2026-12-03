@@ -1,19 +1,11 @@
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { login as loginForTests } from '../auth/keycloak';
 import { server } from '../test/server';
 import { ApiError, apiDelete, apiGet, apiGetPage, apiPost, apiPut } from './client';
 
-// The login is faked: a fixed test token, and a login() we can watch
-const auth = vi.hoisted(() => {
-  return { login: vi.fn() };
-});
-
-vi.mock('../auth/keycloak', () => {
-  return {
-    getToken: () => 'test-token',
-    login: auth.login,
-  };
-});
+// The login is faked in the test setup; this is its login(), to see when it is called
+const login = vi.mocked(loginForTests);
 
 const GATEWAY_FORBIDDEN = {
   error: 'Forbidden',
@@ -53,10 +45,6 @@ async function finishesSoon(call: Promise<unknown>): Promise<boolean> {
   });
   return Promise.race([finished, timeout]);
 }
-
-beforeEach(() => {
-  auth.login.mockReset();
-});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -281,7 +269,7 @@ describe('401', () => {
     const call = apiGet('/me');
 
     expect(await finishesSoon(call)).toBe(false);
-    expect(auth.login).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(1);
   });
 
   test('gateway 401 also logs in again', async () => {
@@ -294,7 +282,7 @@ describe('401', () => {
     const call = apiGet('/me');
 
     expect(await finishesSoon(call)).toBe(false);
-    expect(auth.login).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(1);
   });
 
   test('second 401 within 60 s does not loop', async () => {
@@ -306,7 +294,7 @@ describe('401', () => {
       }),
     );
     await finishesSoon(apiGet('/me'));
-    expect(auth.login).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(1);
 
     vi.setSystemTime(new Date('2026-12-03T10:00:59Z'));
     const error = await errorOf(apiGet('/me'));
@@ -314,7 +302,7 @@ describe('401', () => {
     expect(error.status).toBe(401);
     expect(error.code).toBe('UNAUTHENTICATED');
     expect(error.message).toBe('Missing or invalid token.');
-    expect(auth.login).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(1);
   });
 
   test('after 60 s a 401 logs in again', async () => {
@@ -326,12 +314,12 @@ describe('401', () => {
       }),
     );
     await finishesSoon(apiGet('/me'));
-    expect(auth.login).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(1);
 
     vi.setSystemTime(new Date('2026-12-03T10:01:00Z'));
     const call = apiGet('/me');
 
     expect(await finishesSoon(call)).toBe(false);
-    expect(auth.login).toHaveBeenCalledTimes(2);
+    expect(login).toHaveBeenCalledTimes(2);
   });
 });

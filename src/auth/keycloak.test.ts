@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AppConfig } from '../config';
 
+// The test setup fakes this module for every other test; here the real one is tested
+vi.unmock('./keycloak');
+
 // The fake keycloak-js. `vi.hoisted` makes these exist before `vi.mock` below runs.
 const fake = vi.hoisted(() => {
   return {
