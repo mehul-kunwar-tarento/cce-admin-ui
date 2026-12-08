@@ -90,29 +90,25 @@ roles can't be read, only the Role filter is affected; if `/me` fails, only the 
 
 ### Wireframe
 ```
-Users
+Users                                                                          [ + New user ]
 ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Search [name, username or email]  Status [All ▾]  Role [All roles ▾]                        │
 │ Facility scope (exact) [e.g. KE-002]  [Search]                                              │
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
 alice deactivated.                                       ← the last row button's message
-┌────────────┬──────────────────────┬──────────┬──────────────┬──────────┬───────────────────┬──────────────────────────────┐
-│ Username   │ Email                │ Status   │ Roles        │ Facility │ Last login        │                              │
-├────────────┼──────────────────────┼──────────┼──────────────┼──────────┼───────────────────┼──────────────────────────────┤
-│ alice      │ alice@example.org    │ INACTIVE │ DOCTOR, NURSE│ KE-002   │ 30 Nov 2026, 02:48│ [Activate] [Reset password ⓘ]│
-│ bob        │ bob@example.org      │ ACTIVE   │ NURSE        │ —        │ Not recorded      │ [Deactivate] [Reset password]│
-│ superadmin │ superadmin@cce.local │ ACTIVE   │ SUPER_ADMIN  │ —        │ 2 Dec 2026, 10:05 │ [Deactivate ⓘ] [Reset password]│
-└────────────┴──────────────────────┴──────────┴──────────────┴──────────┴───────────────────┴──────────────────────────────┘
+┌────────────┬──────────────────────┬──────────┬──────────────┬──────────┬───────────────────┬─────────────────────────────────────┐
+│ Username   │ Email                │ Status   │ Roles        │ Facility │ Last login        │                                     │
+├────────────┼──────────────────────┼──────────┼──────────────┼──────────┼───────────────────┼─────────────────────────────────────┤
+│ alice      │ alice@example.org    │ INACTIVE │ DOCTOR, NURSE│ KE-002   │ 30 Nov 2026, 02:48│ [View] [Activate] [Reset password ⓘ]│
+│ bob        │ bob@example.org      │ ACTIVE   │ NURSE        │ —        │ Not recorded      │ [View] [Deactivate] [Reset password]│
+│ superadmin │ superadmin@cce.local │ ACTIVE   │ SUPER_ADMIN  │ —        │ 2 Dec 2026, 10:05 │ [View] [Deactivate ⓘ] [Reset password]│
+└────────────┴──────────────────────┴──────────┴──────────────┴──────────┴───────────────────┴─────────────────────────────────────┘
                                                                    ‹ Prev  Page 1 of 1  Next ›
 ```
 The table scrolls sideways inside its own box when it is wider than the page (e.g. long role
 names), so the sidebar never covers a column. Rows are sorted by username (the server's order).
 
-A **View** button on each row and a **+ New user** button above the list come with the user page
-(§5) and the New user page (§4).
-
-```
-```
+**+ New user** opens the New user page (§4); **View** opens the user's page (§5).
 
 ### Filters
 | Filter | Sent as | Applies |
@@ -138,6 +134,7 @@ service." It is the most recent login, including the current one. It stays on on
 ### Row buttons
 | Button | When | Does |
 |---|---|---|
+| View | always | opens `/users/:id` |
 | Deactivate | ACTIVE | asks "Deactivate <username>? They will be logged out of every console and cannot log in until activated again." (Cancel has the focus) then `PATCH {status:"INACTIVE"}` → "<username> deactivated.". Disabled on the caller's own row (known from `GET /me`), tooltip "You can't change your own status." If `/me` failed, it stays enabled and the server's 400 shows |
 | Activate | INACTIVE or LOCKED | `PATCH {status:"ACTIVE"}`, no question → "<username> activated." |
 | Reset password | ACTIVE (otherwise disabled, tooltip "Activate the user first.") | `POST …/reset-password`; 204 → "Password reset email sent to <email>." The email arrives from Keycloak (locally in Mailpit, `http://localhost:8025`) |
@@ -166,28 +163,48 @@ mouse in some browsers.
 ```
 ← Users
 New user
-  Username *        [__________]   3–255 characters. Saved in lowercase. Can never be changed.
-  Email *           [__________]   Saved in lowercase.
-  First name *      [__________]
-  Last name *       [__________]
-  Facility scope    [__________]   optional, e.g. KE-002
-  Roles *           ☐ DOCTOR   ☐ FACILITY_ADMIN   ☐ NURSE   ☐ SUPER_ADMIN 🔒
-                    (at least one)
-                                                        [Cancel]  [Create user]
+┌──────────────────────────────────────────────────────────────────────┐
+│ Username *        [__________]                                       │
+│                   3–255 characters. Saved in lowercase. Can never be changed.
+│ Email *           [__________]                                       │
+│                   Saved in lowercase.                                │
+│ First name *      [__________]                                       │
+│ Last name *       [__________]                                       │
+│ Facility scope    [__________]                                       │
+│                   Optional, e.g. KE-002.                             │
+│ Roles *           ☐ DOCTOR   ☐ NURSE   ☐ PHARMACIST   ☐ SUPER_ADMIN 🔒│
+│                   (every role, A→Z; the name of each on hover)       │
+│ No password: the user sets one from the reset email.                 │
+│                                                [Cancel] [Create user]│
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Behaviour
 - No password field: Keycloak's account is created without one, and the user sets it from the reset email.
-- The browser checks: required fields, email format, username 3–255, names and email at most 255, at least one role.
-- One submit creates the Keycloak account, gives the roles and saves the user.
+- One submit sends one `POST`: the server creates the Keycloak account, gives the roles and saves the user. The button shows "Creating…" while waiting.
+- The browser checks the server's simple rules, never more strictly, so it never refuses what the server would accept:
+
+  | Field | Checked in the browser | Message |
+  |---|---|---|
+  | Username | not blank; 3–255 characters after trimming and lowercasing, as the server counts | "Username is required." / "Use 3–255 characters (spaces at the ends don't count)." |
+  | Email | not blank; some text before the last `@` and some after it; at most 255 after trimming | "Email is required." / "Enter a valid email address." / "At most 255 characters." |
+  | First name, Last name | not blank (spaces, tabs and line breaks only don't count); at most 255 as typed | "First name is required." / "At most 255 characters." |
+  | Roles | at least one | "Pick at least one role." |
+
+  The email check is loose on purpose: the server accepts addresses such as `a@b` or `é@x.org`, and it judges the rest (its message shows at the top). Uniqueness and Keycloak's own rules are left to the server.
+- Sent: username, email and names as typed (the server trims and lowercases username and email); facility scope trimmed, left out when blank, so it can be found with the exact facility filter; the ticked role ids.
+- Leaving with something typed (Cancel, ← Users, the sidebar) asks "You have unsaved changes on New user. Leave without saving?". After a 201 the page leaves without asking.
 
 | Reply | Screen |
 |---|---|
-| 201 | The user's page, with "User created. They have no password yet: use Reset password to send them the set-password email." |
-| 409 `EMAIL_IN_USE` | Under Email, the server's message |
+| 201 | The user's page (replacing the form in the history, so Back goes to the list), with "User created. They have no password yet: use Reset password to send them the set-password email." The note travels in the navigation state |
+| 409 `EMAIL_IN_USE` | Under Email, the server's message (also Keycloak's "…already has an account with this username or email…") |
 | 409 `USERNAME_IN_USE` | Under Username, the server's message |
 | 400 | Top of the form, the server's message |
-| 502 | `SyncFailedBanner` without a button: the message says nothing was created, or that an operator must remove a leftover Keycloak account |
+| 502 | `SyncFailedBanner` without a button: the message says nothing was created, or that an operator must remove a leftover Keycloak account. What was typed stays |
+
+If the roles can't be read, the "no permission to view roles" note shows where the checkboxes
+would be.
 
 ---
 
@@ -202,23 +219,26 @@ New user
 ### Wireframe
 ```
 ← Users
-alice                                     ACTIVE   Created 19 Nov 2026 · Last login: Not recorded
+alice   ACTIVE
+Created 19 Nov 2026 · Last login: Not recorded
 
 ┌ Profile ───────────────────────────────────────────────────────────────┐
-│ Username      alice          (can't be changed)                        │
-│ First name *  [Alice      ]   Last name * [Otieno     ]                │
-│ Email *       [alice@example.org]                                      │
-│ Facility scope [KE-002]                                                │
-│                                                           [Save profile]│
+│ Username      alice  (can't be changed)                                │
+│ First name *  [Alice      ]                                            │
+│ Last name *   [Otieno     ]                                            │
+│ Email *       [alice@example.org]   Saved in lowercase.                │
+│ Facility scope [KE-002]   Optional, e.g. KE-002. Empty clears it.      │
+│ [Save profile]                                                         │
 └────────────────────────────────────────────────────────────────────────┘
 ┌ Roles ─────────────────────────────────────────────────────────────────┐
-│ ☑ DOCTOR   ☐ FACILITY_ADMIN   ☐ NURSE   ☐ SUPER_ADMIN 🔒               │
-│                                                             [Save roles]│
+│ ☑ DOCTOR   ☐ NURSE   ☐ PHARMACIST   ☐ SUPER_ADMIN 🔒                   │
+│ [Save roles]                                                           │
 └────────────────────────────────────────────────────────────────────────┘
 ┌ Status ────────────────────────────────────────────────────────────────┐
 │ (•) ACTIVE   ( ) INACTIVE   ( ) LOCKED                                 │
 │ INACTIVE and LOCKED both close the Keycloak account; only the label    │
-│ differs.                                                  [Save status]│
+│ differs.                                                               │
+│ [Save status]                                                          │
 └────────────────────────────────────────────────────────────────────────┘
 ┌ Password ──────────────────────────────────────────────────────────────┐
 │ Sends Keycloak's set-password email to alice@example.org.              │
@@ -227,13 +247,17 @@ alice                                     ACTIVE   Created 19 Nov 2026 · Last l
 ```
 
 ### Behaviour
-- Each box has its own Save, its own "Saving…" and its own messages. Saving one box keeps unsaved edits in the others.
-- **Profile:** sends the whole profile; Save is disabled until something changes. Email taken → under Email.
-- **Roles:** sends the full set, at least one. On the caller's own page the box is read-only: "You can't change your own roles."
-- **Status:** asks before closing the account (to INACTIVE or LOCKED). On the caller's own page read-only: "You can't change your own status."
-- **Password:** only for ACTIVE users.
-- Success → "Saved." and the user reloads. 502 → `SyncFailedBanner` in that box (the message says not changed, or only partly applied and an operator must fix it).
-- Unknown id → "No user with id <id>." and a link back.
+- The page is made of independent boxes. Each has its own Save, its own "Saving…" and its own messages.
+- Each box copies the user **once**, when it first shows, and keeps its own starting point. After its own save it starts again from the server's answer. Any other read of the user (another box's save, the network coming back) leaves its unsaved edits alone. So saving one box keeps unsaved edits in the others. The header and the Password box read the latest user directly, so they always show the current status.
+- **Profile:** username read-only; sends the whole profile (`PUT`) with the names and email as typed and the facility trimmed (blank → `null`, which clears it). The same browser checks as on New user. Save is disabled until something differs from the box's starting point. Email taken → under Email. Allowed on the caller's own page.
+- **Roles:** every role as a checkbox (system roles with 🔒); sends the full set, at least one ("Pick at least one role."). Save is disabled until the ticked set differs from the box's starting set (order doesn't matter). On the caller's own page the boxes are greyed, with "You can't change your own roles." and no Save.
+- **Status:** ACTIVE / INACTIVE / LOCKED; Save is disabled until the pick changes. Only ACTIVE → INACTIVE or LOCKED asks first: "Change <username> to <status>? They will be logged out of every console and cannot log in until activated again." (title "Close the account"). INACTIVE ↔ LOCKED (the account is already closed) and → ACTIVE don't ask. On the caller's own page greyed, with "You can't change your own status." and no Save.
+- **Password:** "Send reset email", only for ACTIVE users (otherwise greyed, tooltip "Activate the user first."); 204 → "Password reset email sent to <email>."
+- The caller's own page is known from `GET /me`. While it loads or if it failed, the boxes stay usable and the server's 400 ("You can't change your own …. Ask another administrator.") shows in the box.
+- Success → "Saved." and the user is read again. A 502 → `SyncFailedBanner` in that box only, without a button (the message says not changed, or only partly applied and an operator must fix it); the box keeps its edits. Other errors show at the top of that box.
+- Leaving the page with unsaved edits in any box asks once, naming the boxes: "You have unsaved changes on Profile, Roles. Leave without saving?".
+- Arriving from New user shows the "User created…" note above the header.
+- Unknown id → the server's "No user with id <id>." and the ← Users link. An id that is not a UUID → the server's "Invalid request: id has an invalid value."
 
 ---
 

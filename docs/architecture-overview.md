@@ -90,7 +90,7 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 | `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useRolePermissions.ts` (`useRolePermissions`, `useSavePermissions`); `useMenuTree`; `useUsers.ts` (`useUsers`, `useUser`, `useCreateUser`, `useUpdateUser`, `useChangeUserStatus`, `useChangeUserRoles`, `useResetPassword`); `savedSomething.ts` |
 | `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts`; `serverText.ts` (`trimLikeServer`: trims the way the server does) |
 | `src/components/layout/` | `Sidebar`, `Header`, `Layout` |
-| `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog`, `UnsavedChangesGuard`, `FieldError`, `FormError`; `formStyles.ts` (shared class names) |
+| `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog`, `UnsavedChangesGuard`, `FieldError`, `FormError`, `TextField` (label, box, hint, message); `formStyles.ts` (shared class names) |
 | `src/components/users/`, `roles/`, `menus/` | The pieces of each area's screens |
 | `src/pages/` | `UsersPage`, `NewUserPage`, `UserPage`, `RolesPage`, `RoleDetailPage`, `MenusPage`, `LoginFailed`, `MissingSetting`; `pageFromAddress.ts` (the page number in the address, for the lists) |
 | `src/context/` | Shared React context, if a screen needs it |
@@ -119,8 +119,9 @@ App
     └── <page>
         ├── UsersPage                UserFilters · UserRowNote · UsersTable (TanStack Table:
         │                              six columns, LastLogin; each row's UserRowActions; Pagination)
-        ├── NewUserPage              create form · RolePicker
-        ├── UserPage                 ProfileBox · UserRolesBox · StatusBox · PasswordBox
+        ├── NewUserPage              create form (TextField) · RolePicker
+        ├── UserPage                 header (UserStatusText, LastLogin) · ProfileBox · UserRolesBox
+        │                              (RolePicker) · StatusBox · PasswordBox
         ├── RolesPage                CreateRoleForm · roles table · Pagination
         ├── RoleDetailPage           RoleDetailsForm · DeleteRoleBox · tabs:
         │                              Menus → RoleMenusTree
@@ -174,7 +175,9 @@ Save; the request body is never a list of changes.
 | Ticked menus on the Menus tab | Component state (a `Set`), compared with what was loaded to turn Save on or off |
 | Rows on the Permissions tab | React Hook Form (a list of rows), compared with what was loaded the way the server compares (trimmed, blank as none, a repeated method + pattern counted once, order ignored) to turn Save on or off |
 | When the Permissions table starts again from the server | A counter in the tab that goes up after a save (200 or 502), once the rows have been read again. Any other read (e.g. when the network comes back) leaves the table and its unsaved edits alone |
-| A note after deleting a role | The router's navigation state, kept by the browser with that history entry |
+| Each box on the User page | Its own React Hook Form, copied from the user once; its starting point moves only after its own save (`form.reset` with the server's answer), so another box's save or any other read leaves its edits alone |
+| Which User-page boxes have unsaved edits | A list in the page, filled by each box after it draws (`useEffect`), for the page's one leave question |
+| A note after deleting a role, or after creating a user | The router's navigation state, kept by the browser with that history entry |
 | The token | keycloak-js, in memory |
 
 ### Query settings
