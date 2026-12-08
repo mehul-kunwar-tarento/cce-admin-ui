@@ -1,6 +1,6 @@
 import { http } from 'msw';
 
-type Method = 'get' | 'post' | 'put' | 'delete';
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 // Notes every request to a path and lets it go on to the handler that answers it,
 // so a test can check what was sent
