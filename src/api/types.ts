@@ -71,6 +71,18 @@ export interface MenuItem {
   children: MenuItem[]; // a NAV's DETAIL menus; [] for a DETAIL
 }
 
+// The body of POST /menus, and of PUT /menus/{id}, which always sends the complete menu
+export interface MenuRequest {
+  key: string; // can never change after the menu is created
+  label: string;
+  path: string;
+  type: MenuType;
+  parentId: string | null; // the NAV a DETAIL sits under; null for a NAV
+  icon: string | null; // a Heroicon name
+  sortOrder: number;
+  isActive: boolean;
+}
+
 // The five methods a permission row can allow
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
