@@ -5,6 +5,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import type { PaginationState, Updater } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 import type { User, UserRoleRef, UserStatus } from '../../api/types';
 import { Pagination } from '../shared/Pagination';
 import { LastLogin } from './LastLogin';
@@ -50,10 +51,18 @@ interface UsersTableProps {
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
+  actions: (user: User) => ReactNode; // the row's buttons, drawn after the six columns
 }
 
 // One page of users; the server filters, sorts and cuts the pages
-export function UsersTable({ users, page, pageSize, total, onPageChange }: UsersTableProps) {
+export function UsersTable({
+  users,
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  actions,
+}: UsersTableProps) {
   // The table may hand over the new paging, or a function that makes it from the old one
   function changePaging(updater: Updater<PaginationState>) {
     const old = { pageIndex: page - 1, pageSize: pageSize };
@@ -93,6 +102,9 @@ export function UsersTable({ users, page, pageSize, total, onPageChange }: Users
                     {flexRender(header.column.columnDef.header, header.getContext())}
                   </th>
                 ))}
+                <th className="px-4 py-2">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             ))}
           </thead>
@@ -104,6 +116,7 @@ export function UsersTable({ users, page, pageSize, total, onPageChange }: Users
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
+                <td className="px-4 py-2">{actions(row.original)}</td>
               </tr>
             ))}
           </tbody>

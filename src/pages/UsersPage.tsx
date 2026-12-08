@@ -1,9 +1,14 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 // The type is called UserFilters too, like the filter bar; here it is just "Filters"
-import type { UserFilters as Filters, UserStatus } from '../api/types';
+import type { User, UserFilters as Filters, UserStatus } from '../api/types';
 import { QueryState } from '../components/shared/QueryState';
 import { UserFilters } from '../components/users/UserFilters';
+import { UserRowActions } from '../components/users/UserRowActions';
+import { UserRowNote } from '../components/users/UserRowNote';
+import type { RowNote } from '../components/users/UserRowNote';
 import { UsersTable } from '../components/users/UsersTable';
+import { useMe } from '../hooks/useMe';
 import { useUsers } from '../hooks/useUsers';
 import { pageFromAddress } from './pageFromAddress';
 
@@ -13,6 +18,9 @@ export function UsersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = filtersFromAddress(searchParams);
   const users = useUsers(filters);
+  const me = useMe();
+  // What the last row button did, shown above the table
+  const [note, setNote] = useState<RowNote>(null);
 
   // Any filter change starts again at the first page
   function applyFilters(next: Filters) {
@@ -23,6 +31,15 @@ export function UsersPage() {
     setSearchParams(addressOf({ ...filters, page: page }));
   }
 
+  // The caller's own row; unknown while /me loads or when it failed, so the server decides then
+  function isOwnRow(user: User): boolean {
+    return me.data !== undefined && me.data.id === user.id;
+  }
+
+  function rowActions(user: User) {
+    return <UserRowActions user={user} isOwnRow={isOwnRow(user)} onNote={setNote} />;
+  }
+
   return (
     <section>
       <h1 className="text-xl font-semibold text-gray-900">Users</h1>
@@ -30,7 +47,10 @@ export function UsersPage() {
         {/* Drawn fresh when the address changes (e.g. Back), so the boxes show what applies */}
         <UserFilters key={searchParams.toString()} filters={filters} onApply={applyFilters} />
       </div>
-      <div className="mt-6">
+      <div className="mt-4">
+        <UserRowNote note={note} />
+      </div>
+      <div className="mt-4">
         <QueryState query={users} forbiddenAction="view users">
           {(result) => (
             <UsersTable
@@ -39,6 +59,7 @@ export function UsersPage() {
               pageSize={result.pageSize}
               total={result.total}
               onPageChange={goToPage}
+              actions={rowActions}
             />
           )}
         </QueryState>

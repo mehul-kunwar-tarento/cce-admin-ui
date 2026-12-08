@@ -18,9 +18,10 @@ function rowOf(username: string) {
   return cell.closest('tr') as HTMLElement;
 }
 
+// The six data cells; the seventh holds the row's buttons
 function cellTexts(row: HTMLElement): string[] {
   const texts: string[] = [];
-  for (const cell of within(row).getAllByRole('cell')) {
+  for (const cell of within(row).getAllByRole('cell').slice(0, 6)) {
     texts.push(cell.textContent ?? '');
   }
   return texts;
@@ -46,6 +47,7 @@ describe('UsersPage', () => {
       'Roles',
       'Facility scope',
       'Last login',
+      'Actions',
     ]);
     expect(cellTexts(rowOf('alice'))).toEqual([
       'alice',
