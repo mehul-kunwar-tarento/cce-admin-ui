@@ -175,4 +175,13 @@ describe('UserRowActions', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(statusOf('alice')).toBe('ACTIVE');
   });
+
+  test('view opens the user page', async () => {
+    await openUsers();
+
+    expect(screen.getByRole('link', { name: 'View alice' })).toHaveAttribute(
+      'href',
+      `/users/${ALICE.id}`,
+    );
+  });
 });

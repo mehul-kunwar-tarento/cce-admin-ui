@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 // The type is called UserFilters too, like the filter bar; here it is just "Filters"
 import type { User, UserFilters as Filters, UserStatus } from '../api/types';
+import { PRIMARY_BUTTON } from '../components/shared/formStyles';
 import { QueryState } from '../components/shared/QueryState';
 import { UserFilters } from '../components/users/UserFilters';
 import { UserRowActions } from '../components/users/UserRowActions';
@@ -42,7 +43,12 @@ export function UsersPage() {
 
   return (
     <section>
-      <h1 className="text-xl font-semibold text-gray-900">Users</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold text-gray-900">Users</h1>
+        <Link to="/users/new" className={PRIMARY_BUTTON}>
+          + New user
+        </Link>
+      </div>
       <div className="mt-4">
         {/* Drawn fresh when the address changes (e.g. Back), so the boxes show what applies */}
         <UserFilters key={searchParams.toString()} filters={filters} onApply={applyFilters} />

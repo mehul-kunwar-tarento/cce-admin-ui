@@ -6,15 +6,10 @@ import {
 } from '@tanstack/react-table';
 import type { PaginationState, Updater } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
-import type { User, UserRoleRef, UserStatus } from '../../api/types';
+import type { User, UserRoleRef } from '../../api/types';
 import { Pagination } from '../shared/Pagination';
 import { LastLogin } from './LastLogin';
-
-const STATUS_COLOURS: Record<UserStatus, string> = {
-  ACTIVE: 'text-green-700',
-  INACTIVE: 'text-gray-500',
-  LOCKED: 'text-amber-700',
-};
+import { UserStatusText } from './UserStatusText';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -24,7 +19,7 @@ const COLUMNS = [
   columnHelper.accessor('email', { header: 'Email' }),
   columnHelper.accessor('status', {
     header: 'Status',
-    cell: (info) => <StatusText status={info.getValue()} />,
+    cell: (info) => <UserStatusText status={info.getValue()} />,
   }),
   columnHelper.accessor('roles', {
     header: 'Roles',
@@ -130,10 +125,6 @@ export function UsersTable({
       />
     </>
   );
-}
-
-function StatusText({ status }: { status: UserStatus }) {
-  return <span className={`font-medium ${STATUS_COLOURS[status]}`}>{status}</span>;
 }
 
 // e.g. "DOCTOR, NURSE" (the server sends them A→Z)
