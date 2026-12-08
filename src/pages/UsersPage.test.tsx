@@ -10,6 +10,7 @@ import {
 } from '../test/handlers/users';
 import { recordRequests } from '../test/recordRequests';
 import { renderWithProviders } from '../test/renderWithProviders';
+import { App } from '../App';
 import { server } from '../test/server';
 import { UsersPage } from './UsersPage';
 
@@ -97,5 +98,15 @@ describe('UsersPage', () => {
 
     expect(await screen.findByText('No users match these filters.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  test('new user button opens the form', async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<App />, '/users');
+
+    await user.click(await screen.findByRole('link', { name: '+ New user' }));
+
+    expect(await screen.findByRole('heading', { name: 'New user' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/users/new');
   });
 });
