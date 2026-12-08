@@ -87,12 +87,12 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 |---|---|
 | `src/auth/` | `keycloak.ts`: login, token refresh, sign out |
 | `src/api/` | `client.ts`, `types.ts`, and `me.ts`, `users.ts`, `roles.ts`, `roleMenus.ts`, `rolePermissions.ts`, `menus.ts` |
-| `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useRolePermissions.ts` (`useRolePermissions`, `useSavePermissions`); `useMenuTree`; `savedSomething.ts`; the users hooks *(names confirmed when built)* |
-| `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts` |
+| `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useRolePermissions.ts` (`useRolePermissions`, `useSavePermissions`); `useMenuTree`; `useUsers.ts` (`useUsers`, `useUser`, `useCreateUser`, `useUpdateUser`, `useChangeUserStatus`, `useChangeUserRoles`, `useResetPassword`); `savedSomething.ts` |
+| `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts`; `serverText.ts` (`trimLikeServer`: trims the way the server does) |
 | `src/components/layout/` | `Sidebar`, `Header`, `Layout` |
 | `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog`, `UnsavedChangesGuard`, `FieldError`, `FormError`; `formStyles.ts` (shared class names) |
 | `src/components/users/`, `roles/`, `menus/` | The pieces of each area's screens |
-| `src/pages/` | `UsersPage`, `NewUserPage`, `UserPage`, `RolesPage`, `RoleDetailPage`, `MenusPage`, `LoginFailed`, `MissingSetting` |
+| `src/pages/` | `UsersPage`, `NewUserPage`, `UserPage`, `RolesPage`, `RoleDetailPage`, `MenusPage`, `LoginFailed`, `MissingSetting`; `pageFromAddress.ts` (the page number in the address, for the lists) |
 | `src/context/` | Shared React context, if a screen needs it |
 | `src/config.ts` | The four settings, read when the app is built |
 | `src/queryClient.ts` | The query cache and its settings (§6) |
@@ -117,7 +117,8 @@ App
     ├── Sidebar                      Users · Roles · Menus (fixed)
     ├── Header                       username · roles · Sign out
     └── <page>
-        ├── UsersPage                UserFilters · UsersTable · UserRowActions · Pagination
+        ├── UsersPage                UserFilters · UserRowNote · UsersTable (TanStack Table:
+        │                              six columns, LastLogin; each row's UserRowActions; Pagination)
         ├── NewUserPage              create form · RolePicker
         ├── UserPage                 ProfileBox · UserRolesBox · StatusBox · PasswordBox
         ├── RolesPage                CreateRoleForm · roles table · Pagination
@@ -184,13 +185,13 @@ Save; the request body is never a list of changes.
 ### Query keys
 
 `['me']`, the roles keys, `['role', id]`, `['role', id, 'menus']`, `['role', id, 'permissions']` and
-`['menus']` are built as listed; the users keys are *(confirmed when built)*.
+`['menus']` and the users keys are built as listed.
 
 | Key | Data | Refreshed after |
 |---|---|---|
 | `['me']` | the caller | — |
-| `['users', filters]` | a users page | any user save |
-| `['user', id]` | one user | that user's saves |
+| `['users', filters]` | a users page (`filters` = the address's filters and page) | any user save that succeeded |
+| `['user', id]` | one user | that user's saves that succeeded (a failed users save, even a 502, left the record as it was) |
 | `['roles', page]`, `['roles', 'all']` | roles | role create, edit, delete |
 | `['role', id]` | one role | its edit (refreshed alone: unsaved ticks on its tabs are kept) |
 | `['role', id, 'menus']` | a role's menus | its menus save |

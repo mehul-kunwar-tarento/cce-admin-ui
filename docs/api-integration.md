@@ -118,13 +118,12 @@ interface User {                 // GET /users items, GET /users/{id}, and the r
   createdAt: string;
 }
 
-interface UserFilters {
+interface UserFilters {          // what the Users list asks for; 20 a page, set in api/users.ts
   q?: string;
   status?: UserStatus;
   roleId?: string;
   facilityScope?: string;        // exact, case-sensitive
   page: number;
-  pageSize: number;
 }
 
 interface CreateUserRequest {
@@ -136,11 +135,11 @@ interface CreateUserRequest {
   roleIds: string[];             // at least one; no password field
 }
 
-interface CreatedUser {          // the 201 reply
+interface CreatedUser {          // the 201 reply: not a whole user
   id: string;
   username: string;
   email: string;
-  status: 'ACTIVE';
+  status: UserStatus;            // always ACTIVE for a new user
   roles: UserRoleRef[];
 }
 
@@ -306,19 +305,20 @@ All under `/admin/v1`. Every call can also give 401, 403, 500 and `NETWORK_ERROR
 
 One hook per api function. Pages use only hooks. Built as listed: `useMe` (`src/hooks/useMe.ts`),
 the role hooks (`useRoles.ts`), `useRoleMenus` and `useSaveRoleMenus` (`useRoleMenus.ts`),
-`useRolePermissions` and `useSavePermissions` (`useRolePermissions.ts`) and `useMenuTree`
-(`useMenuTree.ts`). The users and menu-save rows are *(confirmed when built)*.
+`useRolePermissions` and `useSavePermissions` (`useRolePermissions.ts`), `useMenuTree`
+(`useMenuTree.ts`) and the users hooks (`useUsers.ts`). The menu-save rows are *(confirmed when
+built)*.
 
 | Hook | Calls | Cache key | After success refreshes |
 |---|---|---|---|
 | `useMe` | GET `/me` | `['me']` | — |
-| `useUsers(filters)` | GET `/users` | `['users', filters]` | — |
+| `useUsers(filters)` | GET `/users`, 20 a page | `['users', filters]` (the shown page stays while the next one loads) | — |
 | `useUser(id)` | GET `/users/{id}` | `['user', id]` | — |
-| `useCreateUser` | POST `/users` | — | `['users']` |
-| `useUpdateUser` | PUT `/users/{id}` | — | `['user', id]`, `['users']` |
-| `useChangeUserStatus` | PATCH `/users/{id}/status` | — | `['user', id]`, `['users']` |
-| `useChangeUserRoles` | PUT `/users/{id}/roles` | — | `['user', id]`, `['users']` |
-| `useResetPassword` | POST `/users/{id}/reset-password` | — | — |
+| `useCreateUser` | POST `/users` | — | `['users']`, only after a success |
+| `useUpdateUser` | PUT `/users/{id}` | — | `['user', id]`, `['users']`, only after a success |
+| `useChangeUserStatus` | PATCH `/users/{id}/status` | — | `['user', id]`, `['users']`, only after a success |
+| `useChangeUserRoles` | PUT `/users/{id}/roles` | — | `['user', id]`, `['users']`, only after a success |
+| `useResetPassword` | POST `/users/{id}/reset-password` | — | — (changes no user field) |
 | `useRoles(page)` | GET `/roles`, 20 a page | `['roles', page]` (the shown page stays while the next one loads) | — |
 | `useAllRoles(enabled?)` | GET `/roles`, pages of 100 until `total` | `['roles', 'all']` | — |
 | `useRole(id)` | GET `/roles/{id}` | `['role', id]` | — |
@@ -335,13 +335,18 @@ the role hooks (`useRoles.ts`), `useRoleMenus` and `useSaveRoleMenus` (`useRoleM
 | `useUpdateMenu` | PUT `/menus/{id}` | — | `['menus']` |
 
 A 502 after a save that did save something (role created, permissions saved, role deleted) also
-refreshes, because the change is in the database (`src/hooks/savedSomething.ts`). A save's hook
-waits for these refreshes, so its button stays pending until the fresh data is on screen.
+refreshes, because the change is in the database (`src/hooks/savedSomething.ts`). A users save
+is different: when it fails, even with a 502, the user record is as it was (nothing created, not
+changed, or only Keycloak changed), so the users hooks refresh only after a success and
+`savedSomething` is not used for them. A save's hook waits for these refreshes, so its button
+stays pending until the fresh data is on screen.
 
 Saves take their ids when called, not when the hook is created, e.g.
 `useUpdateRole().mutate({ id, changes })`, `useDeleteRole().mutate(roleId)`,
 `useSyncRole().mutate(roleId)`, `useSaveRoleMenus().mutate({ roleId, menuIds })`,
-`useSavePermissions().mutate({ roleId, permissions })`. Screens that
+`useSavePermissions().mutate({ roleId, permissions })`, `useUpdateUser().mutate({ id, profile })`,
+`useChangeUserStatus().mutate({ id, status })`, `useChangeUserRoles().mutate({ id, roleIds })`,
+`useResetPassword().mutate(userId)`. Screens that
 need the answer before moving on use `mutateAsync` and `try` / `catch`.
 
 ---
