@@ -13,6 +13,7 @@ import {
 import { DOCTOR, roleSynced, roleSyncFailed, SUPER_ADMIN_ROLE } from '../../test/handlers/roles';
 import { recordRequests } from '../../test/recordRequests';
 import { renderWithProviders } from '../../test/renderWithProviders';
+import { screensUpdated } from '../../test/screensUpdated';
 import { server } from '../../test/server';
 import { PermissionsTable } from './PermissionsTable';
 
@@ -74,11 +75,6 @@ function addRowButton() {
 function resyncButton() {
   const buttons = screen.getAllByRole('button', { name: 'Re-sync' });
   return buttons[0];
-}
-
-// The query cache tells the screen about new data a moment later (on a timer), not at once
-function screensUpdated() {
-  return new Promise((resolve) => setTimeout(resolve, 20));
 }
 
 async function addUsersRow(user: ReturnType<typeof userEvent.setup>, row: number) {

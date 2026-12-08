@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError } from '../../api/client';
@@ -12,7 +12,12 @@ import { LABEL, PRIMARY_BUTTON } from '../shared/formStyles';
 import { SyncFailedBanner } from '../shared/SyncFailedBanner';
 import { TextField } from '../shared/TextField';
 
-export function ProfileBox({ user }: { user: User }) {
+interface ProfileBoxProps {
+  user: User;
+  onDirtyChange: (box: string, dirty: boolean) => void; // tells the page about unsaved edits
+}
+
+export function ProfileBox({ user, onDirtyChange }: ProfileBoxProps) {
   const updateUser = useUpdateUser();
   const form = useForm<UpdateProfileValues>({
     resolver: zodResolver(updateProfileSchema),
@@ -23,6 +28,12 @@ export function ProfileBox({ user }: { user: User }) {
   const [saved, setSaved] = useState(false);
   const [syncFailed, setSyncFailed] = useState<string | null>(null);
   const [boxError, setBoxError] = useState<Error | null>(null);
+  const changed = form.formState.isDirty;
+
+  // After each draw where "changed" flipped, the page learns of it (for its leave question)
+  useEffect(() => {
+    onDirtyChange('Profile', changed);
+  }, [changed, onDirtyChange]);
 
   async function save(values: UpdateProfileValues) {
     setSaved(false);
@@ -99,13 +110,13 @@ export function ProfileBox({ user }: { user: User }) {
         />
         <button
           type="submit"
-          disabled={!form.formState.isDirty || updateUser.isPending}
+          disabled={!changed || updateUser.isPending}
           className={PRIMARY_BUTTON}
         >
           {saveLabel(updateUser.isPending)}
         </button>
       </form>
-      <SavedMessage show={saved && !form.formState.isDirty} />
+      <SavedMessage show={saved && !changed} />
     </section>
   );
 }

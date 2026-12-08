@@ -1,13 +1,21 @@
+import { useCallback, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import type { User } from '../api/types';
 import { QueryState } from '../components/shared/QueryState';
+import { UnsavedChangesGuard } from '../components/shared/UnsavedChangesGuard';
 import { LastLogin } from '../components/users/LastLogin';
 import { PasswordBox } from '../components/users/PasswordBox';
 import { ProfileBox } from '../components/users/ProfileBox';
+import { StatusBox } from '../components/users/StatusBox';
 import type { UserPageNote } from '../components/users/userPageNote';
+import { UserRolesBox } from '../components/users/UserRolesBox';
 import { UserStatusText } from '../components/users/UserStatusText';
+import { useMe } from '../hooks/useMe';
 import { useUser } from '../hooks/useUsers';
+
+// The boxes that can hold unsaved edits, in the order they appear
+const EDIT_BOXES = ['Profile', 'Roles', 'Status'];
 
 export function UserPage() {
   const { id = '' } = useParams();
@@ -30,14 +38,56 @@ export function UserPage() {
 }
 
 function UserDetail({ user }: { user: User }) {
+  const me = useMe();
+  // The caller's own page; unknown while /me loads or when it failed, so the server decides then
+  const isOwnUser = me.data !== undefined && me.data.id === user.id;
+  // The boxes with unsaved edits, e.g. ['Profile', 'Roles']
+  const [dirtyBoxes, setDirtyBoxes] = useState<string[]>([]);
+
+  // The same function on every draw, so the boxes' effects don't run again for nothing
+  const markDirty = useCallback((box: string, dirty: boolean) => {
+    setDirtyBoxes((old) => withBox(old, box, dirty));
+  }, []);
+
   return (
     <div className="space-y-6">
       <UserHeader user={user} />
       {/* Each box copies the user once and keeps its own edits; another user gets fresh boxes */}
-      <ProfileBox key={user.id} user={user} />
+      <ProfileBox key={`profile-${user.id}`} user={user} onDirtyChange={markDirty} />
+      <UserRolesBox
+        key={`roles-${user.id}`}
+        user={user}
+        isOwnUser={isOwnUser}
+        onDirtyChange={markDirty}
+      />
+      <StatusBox
+        key={`status-${user.id}`}
+        user={user}
+        isOwnUser={isOwnUser}
+        onDirtyChange={markDirty}
+      />
       <PasswordBox user={user} />
+      <UnsavedChangesGuard when={dirtyBoxes.length > 0} tabName={dirtyBoxes.join(', ')} />
     </div>
   );
+}
+
+// The list with the box added or taken out, in page order; the same list when nothing changes
+function withBox(boxes: string[], box: string, dirty: boolean): string[] {
+  if (boxes.includes(box) === dirty) {
+    return boxes;
+  }
+  const next: string[] = [];
+  for (const name of EDIT_BOXES) {
+    let keep = boxes.includes(name);
+    if (name === box) {
+      keep = dirty;
+    }
+    if (keep) {
+      next.push(name);
+    }
+  }
+  return next;
 }
 
 // Read straight from the user, so it always shows the latest

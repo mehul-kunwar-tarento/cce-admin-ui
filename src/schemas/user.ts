@@ -60,5 +60,10 @@ export const updateProfileSchema = z.object({
   facilityScope: z.string(),
 });
 
+export const userRolesSchema = z.object({
+  roleIds: z.array(z.string()).min(1, 'Pick at least one role.'),
+});
+
 export type CreateUserValues = z.infer<typeof createUserSchema>;
 export type UpdateProfileValues = z.infer<typeof updateProfileSchema>;
+export type UserRolesValues = z.infer<typeof userRolesSchema>;
