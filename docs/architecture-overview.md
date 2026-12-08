@@ -5,9 +5,6 @@ choose each role's menus (the screens of `cce-insights-ui`) and API permissions,
 roles to users. It is a React single-page app; all data comes from `cce-admin-service`
 through `gateway-service`.
 
-Marks like *(confirmed when built)* show design values that are checked and filled in when that
-part is built.
-
 ## Table of Contents
 1. [System Context](#1-system-context)
 2. [Technology Stack](#2-technology-stack)
@@ -87,7 +84,7 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 |---|---|
 | `src/auth/` | `keycloak.ts`: login, token refresh, sign out |
 | `src/api/` | `client.ts`, `types.ts`, and `me.ts`, `users.ts`, `roles.ts`, `roleMenus.ts`, `rolePermissions.ts`, `menus.ts` |
-| `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useRolePermissions.ts` (`useRolePermissions`, `useSavePermissions`); `useMenuTree`; `useUsers.ts` (`useUsers`, `useUser`, `useCreateUser`, `useUpdateUser`, `useChangeUserStatus`, `useChangeUserRoles`, `useResetPassword`); `savedSomething.ts` |
+| `src/hooks/` | `useMe`; `useRoles.ts` (`useRoles`, `useAllRoles`, `useRole`, `useCreateRole`, `useUpdateRole`, `useDeleteRole`, `useSyncRole`); `useRoleMenus.ts` (`useRoleMenus`, `useSaveRoleMenus`); `useRolePermissions.ts` (`useRolePermissions`, `useSavePermissions`); `useMenuTree.ts` (`useMenuTree`, `useCreateMenu`, `useUpdateMenu`); `useUsers.ts` (`useUsers`, `useUser`, `useCreateUser`, `useUpdateUser`, `useChangeUserStatus`, `useChangeUserRoles`, `useResetPassword`); `savedSomething.ts` |
 | `src/schemas/` | Zod rules for each form: `user.ts`, `role.ts`, `permission.ts`, `menu.ts`; `serverText.ts` (`trimLikeServer`: trims the way the server does) |
 | `src/components/layout/` | `Sidebar`, `Header`, `Layout` |
 | `src/components/shared/` | `QueryState`, `ForbiddenNotice`, `SyncFailedBanner`, `ErrorNotice`, `LoadingSpinner`, `Pagination`, `ConfirmDialog`, `UnsavedChangesGuard`, `FieldError`, `FormError`, `TextField` (label, box, hint, message); `formStyles.ts` (shared class names) |
@@ -97,7 +94,7 @@ client.ts     adds the token, unwraps the reply, turns every failure into ApiErr
 | `src/config.ts` | The four settings, read when the app is built |
 | `src/queryClient.ts` | The query cache and its settings (§6) |
 | `src/start.tsx` | Start-up: settings, then login, then the app (§8); `main.tsx` only calls it |
-| `src/test/` | `setup.ts` (the fake login and the MSW server for every test), `server.ts`, `handlers/` (one file per resource), `renderWithProviders.tsx`, `renderHookWithProviders.tsx`, `recordRequests.ts` |
+| `src/test/` | `setup.ts` (the fake login and the MSW server for every test), `server.ts`, `handlers/` (one file per resource), `renderWithProviders.tsx`, `renderHookWithProviders.tsx`, `recordRequests.ts`, `screensUpdated.ts`, `menuPage.tsx` |
 
 ### Layer responsibilities
 - **Pages** decide what to show. They never import from `api/` and never call `fetch`.
@@ -126,7 +123,7 @@ App
         ├── RoleDetailPage           RoleDetailsForm · DeleteRoleBox · tabs:
         │                              Menus → RoleMenusTree
         │                              Permissions → RolePermissionsTab → PermissionsTable
-        └── MenusPage                MenuForm · MenuTree
+        └── MenusPage                MenuNoteBox · MenuForm · MenuTree (each row's MenuRowActions)
 ```
 
 Every page wraps its data in `QueryState`, which shows the spinner while loading, the right
@@ -177,6 +174,7 @@ Save; the request body is never a list of changes.
 | When the Permissions table starts again from the server | A counter in the tab that goes up after a save (200 or 502), once the rows have been read again. Any other read (e.g. when the network comes back) leaves the table and its unsaved edits alone |
 | Each box on the User page | Its own React Hook Form, copied from the user once; its starting point moves only after its own save (`form.reset` with the server's answer), so another box's save or any other read leaves its edits alone |
 | Which User-page boxes have unsaved edits | A list in the page, filled by each box after it draws (`useEffect`), for the page's one leave question |
+| The menu form | React Hook Form, copied once from the menu (or a new NAV) when it opens; compared with that start, as the request it would send, to turn Save on or off. The page keeps which menu is open (a copy taken when Edit was clicked) and whether the form has unsaved edits, for its question |
 | A note after deleting a role, or after creating a user | The router's navigation state, kept by the browser with that history entry |
 | The token | keycloak-js, in memory |
 

@@ -72,7 +72,7 @@ cce-admin-ui/
 │   ├── hooks/            one hook per api function
 │   ├── pages/            one file per screen
 │   ├── schemas/          Zod rules per form
-│   ├── test/             setup.ts, server.ts, handlers/, renderWithProviders.tsx
+│   ├── test/             setup.ts, server.ts, handlers/, render and request helpers
 │   ├── config.ts         the settings
 │   ├── queryClient.ts    the query cache settings
 │   ├── start.tsx         settings, then login, then the app
@@ -82,7 +82,7 @@ cce-admin-ui/
 ├── eslint.config.js, vite.config.ts, vitest.config.ts, tsconfig*.json
 └── .env.example
 ```
-`components/users/`, `roles/`, `menus/` and `schemas/` are filled by the screens as they are built.
+`components/users/`, `roles/` and `menus/` hold the pieces of each area's screens; `schemas/` one rule file per area.
 
 ## 6. Testing
 
@@ -100,10 +100,11 @@ itself has no such path.
 |---|---|
 | `src/test/setup.ts` | Fakes `src/auth/keycloak.ts` for every test (token `test-token`, username `superadmin`, `login` and `logout` as mocks); starts MSW and fails any call a test did not plan for; resets answers, mocks and `sessionStorage` after each test |
 | `src/test/server.ts` | The MSW server. By default it answers the reads (`/me` as superadmin, the roles, a role's menus and permissions, the menu tree, the users); saves are answered only when a test sets them up |
-| `src/test/handlers/<resource>.ts` | Answers per resource, written from the service's API reference, plus helpers for other answers (e.g. `meForbiddenByGateway()`, `roleNameTaken(name)`, `roleCreatedSyncFailed(id)`, `savingRoleMenus(roleId, start)`, `savingUsers(start)`, `resetFailed()`) |
+| `src/test/handlers/<resource>.ts` | Answers per resource, written from the service's API reference, plus helpers for other answers (e.g. `meForbiddenByGateway()`, `roleNameTaken(name)`, `roleCreatedSyncFailed(id)`, `savingRoleMenus(roleId, start)`, `savingUsers(start)`, `resetFailed()`, `savingMenus(start)` with the real 12 seed menus in `SEED_MENUS`, `menusForbiddenByGateway()`) |
 | `src/test/renderWithProviders.tsx` | Draws a component inside the query cache (app settings, retries at once) and a data router (`createMemoryRouter`) at a given address (a path, or `{ pathname, state }` to arrive with navigation state); returns the router and the query cache. Its one route matches every address, so a page that reads an id from the address (e.g. `/users/:id`) is drawn as `<App />` to get the real routes |
 | `src/test/renderHookWithProviders.tsx` | Runs a hook on its own inside the same query cache, for hook tests |
 | `src/test/recordRequests.ts` | Notes every request to a path (address and body) and lets the next handler answer, so a test can check what was sent, or that nothing was |
+| `src/test/menuPage.tsx` | Opens the Menus catalog over menus whose saves really happen (`openMenus`), and finds a row or a cell of the tree by the menu's label |
 | `src/test/screensUpdated.ts` | Waits a moment for the query cache to tell the screen about new data (it does so on a timer). A test that checks "nothing changed" after a read waits for it inside `act`, or it passes without having seen the new data |
 
 A test changes an answer with `server.use(...)`; `keycloak.test.ts` tests the real login module

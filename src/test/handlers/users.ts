@@ -7,13 +7,12 @@ import type {
   UserRoleRef,
   UserStatus,
 } from '../../api/types';
-import { gatewayForbidden, serviceError } from './answers';
+import { gatewayForbidden, serviceError, UUID_PATTERN } from './answers';
 import { SUPERADMIN } from './me';
 import { DOCTOR, NURSE, numberParam, ROLES, SUPER_ADMIN_ROLE } from './roles';
 
 const USERS_PATH = '*/admin/v1/users';
 const USER_PATH = '*/admin/v1/users/:id';
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES: string[] = ['ACTIVE', 'INACTIVE', 'LOCKED'];
 
 // A sample of Keycloak's reason; the service puts it inside its own message

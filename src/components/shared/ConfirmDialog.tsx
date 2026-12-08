@@ -35,7 +35,8 @@ export function ConfirmDialog({
         aria-labelledby="confirm-title"
         aria-describedby="confirm-message"
         onKeyDown={cancelOnEscape}
-        className="w-[28rem] rounded-lg bg-white p-5 shadow-lg"
+        // Lines break normally here, even when the dialog sits inside a row that keeps its buttons on one line
+        className="w-[28rem] whitespace-normal rounded-lg bg-white p-5 shadow-lg"
       >
         <h2 id="confirm-title" className="text-base font-semibold text-gray-900">
           {title}
