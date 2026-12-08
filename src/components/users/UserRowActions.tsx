@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import type { User, UserStatus } from '../../api/types';
 import { useChangeUserStatus, useResetPassword } from '../../hooks/useUsers';
@@ -44,6 +45,13 @@ export function UserRowActions({ user, isOwnRow, onNote }: UserRowActionsProps) 
 
   return (
     <div className="flex justify-end gap-2 whitespace-nowrap">
+      <Link
+        to={`/users/${user.id}`}
+        aria-label={`View ${user.username}`}
+        className={SECONDARY_BUTTON}
+      >
+        View
+      </Link>
       <StatusButton
         user={user}
         isOwnRow={isOwnRow}

@@ -1,19 +1,14 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import type { UseFormRegisterReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Navigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import type { CreateUserRequest } from '../api/types';
 import { FieldError } from '../components/shared/FieldError';
 import { FormError } from '../components/shared/FormError';
-import {
-  INPUT,
-  LABEL,
-  PRIMARY_BUTTON,
-  SECONDARY_BUTTON,
-} from '../components/shared/formStyles';
+import { LABEL, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/shared/formStyles';
 import { SyncFailedBanner } from '../components/shared/SyncFailedBanner';
+import { TextField } from '../components/shared/TextField';
 import { UnsavedChangesGuard } from '../components/shared/UnsavedChangesGuard';
 import { RolePicker } from '../components/users/RolePicker';
 import type { UserPageNote } from '../components/users/userPageNote';
@@ -142,46 +137,6 @@ export function NewUserPage() {
       </form>
       <UnsavedChangesGuard when={form.formState.isDirty} tabName="New user" />
     </section>
-  );
-}
-
-interface TextFieldProps {
-  id: string;
-  label: string;
-  hint?: string;
-  registration: UseFormRegisterReturn;
-  error?: string;
-}
-
-// A label, the box, an optional hint and the message under it
-function TextField({ id, label, hint, registration, error }: TextFieldProps) {
-  return (
-    <div>
-      <label htmlFor={id} className={LABEL}>
-        {label}
-      </label>
-      <input
-        id={id}
-        {...registration}
-        autoComplete="off"
-        aria-invalid={error !== undefined}
-        aria-describedby={`${id}-hint ${id}-error`}
-        className={INPUT}
-      />
-      <Hint id={`${id}-hint`} text={hint} />
-      <FieldError id={`${id}-error`} message={error} />
-    </div>
-  );
-}
-
-function Hint({ id, text }: { id: string; text?: string }) {
-  if (text === undefined) {
-    return null;
-  }
-  return (
-    <p id={id} className="mt-1 text-xs text-gray-500">
-      {text}
-    </p>
   );
 }
 

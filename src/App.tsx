@@ -6,6 +6,7 @@ import { MenusPage } from './pages/MenusPage';
 import { NewUserPage } from './pages/NewUserPage';
 import { RoleDetailPage } from './pages/RoleDetailPage';
 import { RolesPage } from './pages/RolesPage';
+import { UserPage } from './pages/UserPage';
 import { UsersPage } from './pages/UsersPage';
 
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
         <Route index element={<Navigate to="/users" replace />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="users/new" element={<NewUserPage />} />
+        <Route path="users/:id" element={<UserPage />} />
         <Route path="roles" element={<RolesPage />} />
         <Route path="roles/:id" element={<RoleDetailPage />}>
           <Route index element={<RoleMenusTab />} />
