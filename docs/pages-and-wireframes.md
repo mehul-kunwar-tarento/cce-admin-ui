@@ -409,30 +409,47 @@ Every role must keep a GET row that opens /admin/v1/me/menus, e.g. GET /admin/v1
 
 ### Wireframe
 ```
-Menus — the screens of insights-ui                                    [+ Add menu]
+Menus
+The screens of insights-ui.
 ⓘ A menu here describes an insights-ui screen. Adding one doesn't create the screen.
+Saved.                                                                        [+ Add menu]
 
- Label                Key              Path                        Icon            Type    Order  Active
- Dashboard            dashboard        /                           ChartBarIcon    NAV     1      ✓      [Edit] [Deactivate]
- Compliance           compliance       /compliance                 ClipboardDocu…  NAV     2      ✓      [Edit] [Deactivate]
-   Protocol analytics protocol-detail  /compliance/protocols/:id   —               DETAIL  1      ✓      [Edit] [Deactivate]
- Events               events           /events                     SignalIcon      NAV     8      ✗      [Edit] [Activate]
+ Label                Key              Path                        Icon              Type    Order  Active
+ Dashboard            dashboard        /                           ChartBarIcon      NAV     10     Active    [Edit] [Deactivate]
+ Compliance           compliance       /compliance                 ClipboardDocu…    NAV     20     Inactive  [Edit] [Activate]
+   Protocol analytics protocol-detail  /compliance/protocols/:id   —                 DETAIL  21     Active    [Edit] [Deactivate]
+     hidden while Compliance is inactive
+ …
+ Events               events           /events                     SignalIcon        NAV     80     Active    [Edit] [Deactivate]
 ```
+Inactive rows are grey. The table scrolls sideways inside its box on a narrow screen.
 
 ### Add / edit form (opens above the tree)
 ```
-┌ Add menu ──────────────────────────────────────────────────────────────┐
-│ Key *     [reports      ]  lowercase, digits, '-'. Can never be changed.│
-│ Label *   [Reports      ]   Path * [/reports      ]                     │
-│ Type *    (•) NAV  ( ) DETAIL     Parent [— ▾]  (DETAIL only, NAVs)     │
-│ Icon      [DocumentIcon ]  Heroicon name, optional                      │
-│ Order *   [11]             Active ☑                                     │
-│                                                   [Cancel]  [Save menu] │
-└────────────────────────────────────────────────────────────────────────┘
+┌ Add menu ────────────────────────────────────────────────────────────────────┐
+│ Key *     [reports      ]  Lowercase letters, digits and -, starting with a  │
+│                            letter. Can never be changed.                     │
+│ Label *   [Reports      ]                                                    │
+│ Path *    [/reports     ]  The insights-ui address, e.g. /reports            │
+│ Type *    (•) NAV  ( ) DETAIL                                                │
+│ Parent *  [Compliance ▾]   (only for DETAIL; NAV menus only)                 │
+│ Icon      [DocumentIcon ]  A Heroicon name, e.g. DocumentIcon. Optional.    │
+│ Order *   [110]            Smaller comes first. Leave it to add at the end.  │
+│ ☑ Active                                                                     │
+│                                                       [Cancel]  [Save menu]  │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Behaviour
-- Edit sends the complete menu, prefilled; Key is read-only; Save is disabled until something changes.
-- 201 / 200 → "Saved.", the form closes, the tree reloads. 409 `DUPLICATE_MENU_KEY` → under Key. 400 → the server's message at the top.
-- **Deactivate** asks "Deactivate <label>? It disappears from the insights-ui sidebar of every role that has it. Role settings are kept; you can activate it again." (for a NAV with DETAILs: "… and its DETAIL menus too."), then sends the whole menu with `isActive: false`. **Activate** asks nothing.
+- **+ Add menu** opens an empty form for an active NAV. **Edit** opens the form filled with that menu, titled "Edit <label>"; the key is shown, not editable ("(can't be changed)").
+- Key is turned into lowercase as it is typed. Parent is shown only for a DETAIL and lists the NAV menus (an inactive one as "Events (inactive)"), never the menu being edited. A parent picked before switching back to NAV stays in the form but is not sent: a NAV is always sent with `parentId: null`. An empty icon is sent as `null`.
+- Order is filled in for a new menu: a NAV goes after the last NAV (+10), a DETAIL after the last DETAIL of the picked parent (+1, or right after the parent if it has none). The number follows Type and Parent until the admin types in the box. It must be a whole number from −2147483648 to 2147483647; decimals are refused, because the server would quietly save 1.5 as 1.
+- The browser checks the server's simple rules (key pattern and length, label and path not blank, lengths, a DETAIL needs a parent). Rules that need other menus are the server's: its message shows.
+- Save is off until the request would change something. An edit sends the complete menu. While saving, the form is locked and the button says "Saving…".
+- 201 / 200 → "Saved." above the tree, the form closes, the tree reloads. 409 `DUPLICATE_MENU_KEY` → under Key. Any other error (e.g. 400 when a NAV with DETAIL menus is turned into a DETAIL) → the server's message at the top of the form; the edits stay.
+- The form is copied once when it opens, so a reload of the tree never changes what is typed. With unsaved edits, leaving the page or opening another menu (or + Add menu) asks "You have unsaved changes on the menu form. Leave without saving?" [Stay] [Leave].
+- **Deactivate** asks "Deactivate <label>? It disappears from the insights-ui sidebar of every role that has it. Role settings are kept; you can activate it again." For a NAV with DETAIL menus: "Deactivate <label>? It disappears from the insights-ui sidebar of every role that has it, and its DETAIL menus too. Role settings are kept; you can activate it again." **Activate** asks nothing.
+- Deactivate and Activate first read the tree again and send the menu as the server has it now, with only `isActive` changed, so another admin's edit since the page loaded is not undone. "<label> deactivated." / "<label> activated." or the error shows above the tree. While a menu is open in the form, its own Deactivate / Activate is off ("Close the form first"): saving the form would undo it.
+- The server changes only that one menu: a DETAIL under an inactive NAV stays active, and its row says "hidden while <NAV> is inactive".
 - There is no Delete button: deleting removes every role's link to the menu for good.
+- No permission to read menus → the "no permission" note instead of the table.

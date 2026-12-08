@@ -306,8 +306,7 @@ All under `/admin/v1`. Every call can also give 401, 403, 500 and `NETWORK_ERROR
 One hook per api function. Pages use only hooks. Built as listed: `useMe` (`src/hooks/useMe.ts`),
 the role hooks (`useRoles.ts`), `useRoleMenus` and `useSaveRoleMenus` (`useRoleMenus.ts`),
 `useRolePermissions` and `useSavePermissions` (`useRolePermissions.ts`), `useMenuTree`
-(`useMenuTree.ts`) and the users hooks (`useUsers.ts`). The menu-save rows are *(confirmed when
-built)*.
+(`useMenuTree.ts`, with `useCreateMenu` and `useUpdateMenu`) and the users hooks (`useUsers.ts`).
 
 | Hook | Calls | Cache key | After success refreshes |
 |---|---|---|---|
@@ -331,8 +330,8 @@ built)*.
 | `useRolePermissions(id)` | GET `/roles/{id}/permissions` | `['role', id, 'permissions']` | — |
 | `useSavePermissions` | PUT `/roles/{id}/permissions` | — | `['role', id, 'permissions']`, also after a 502 |
 | `useMenuTree` | GET `/menus` | `['menus']` | — |
-| `useCreateMenu` | POST `/menus` | — | `['menus']` |
-| `useUpdateMenu` | PUT `/menus/{id}` | — | `['menus']` |
+| `useCreateMenu` | POST `/menus` | — | `['menus']`, only after a success (a role's menus keep their ids, and the Menus tab takes labels from the tree) |
+| `useUpdateMenu` | PUT `/menus/{id}` | — | `['menus']`, only after a success |
 
 A 502 after a save that did save something (role created, permissions saved, role deleted) also
 refreshes, because the change is in the database (`src/hooks/savedSomething.ts`). A users save
@@ -346,7 +345,8 @@ Saves take their ids when called, not when the hook is created, e.g.
 `useSyncRole().mutate(roleId)`, `useSaveRoleMenus().mutate({ roleId, menuIds })`,
 `useSavePermissions().mutate({ roleId, permissions })`, `useUpdateUser().mutate({ id, profile })`,
 `useChangeUserStatus().mutate({ id, status })`, `useChangeUserRoles().mutate({ id, roleIds })`,
-`useResetPassword().mutate(userId)`. Screens that
+`useResetPassword().mutate(userId)`, `useCreateMenu().mutate(request)`,
+`useUpdateMenu().mutate({ id, menu })`. Screens that
 need the answer before moving on use `mutateAsync` and `try` / `catch`.
 
 ---
@@ -358,7 +358,8 @@ need the answer before moving on use `mutateAsync` and `try` / `catch`.
 | 400 | `VALIDATION_ERROR` | Top of the form, server's message (the browser checks simple rules first, so this is mostly server-only rules) |
 | 401 | `UNAUTHENTICATED` | The session is no longer valid: the user is sent to log in again, no note (§1, "A 401"). A second 401 within 60 s shows the server's message at the top instead |
 | 403 | `FORBIDDEN` | Inline note on the screen that made the call. The gateway's 403 (role not allowed) and the service's 403 (account not set up or not active) both show it, with the server's message |
-| 404 | `USER_NOT_FOUND`, `ROLE_NOT_FOUND`, `MENU_NOT_FOUND` | "No user / role / menu with id …" and a link back to the list |
+| 404 | `USER_NOT_FOUND`, `ROLE_NOT_FOUND` | "No user / role with id …" and a link back to the list |
+| 404 | `MENU_NOT_FOUND` | The server's message at the top of the menu form, or above the tree after Deactivate / Activate (there is no page per menu) |
 | 409 | `EMAIL_IN_USE`, `USERNAME_IN_USE`, `DUPLICATE_ROLE_NAME`, `DUPLICATE_MENU_KEY` | Under the field |
 | 409 | `ROLE_IN_USE`, `SYSTEM_ROLE_IMMUTABLE` | In the box that made the call |
 | 500 | `INTERNAL_ERROR` | Top of the form or page; the message carries a reference id |
