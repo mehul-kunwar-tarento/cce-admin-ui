@@ -2,6 +2,7 @@ import { act, waitFor } from '@testing-library/react';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { describe, expect, test } from 'vitest';
 import { ApiError } from '../api/client';
+import { requestOf } from '../components/menus/menuItems';
 import { getMenuTree } from '../api/menus';
 import type { MenuItem, MenuRequest } from '../api/types';
 import {
@@ -38,20 +39,6 @@ const REPORTS: MenuRequest = {
   sortOrder: 110,
   isActive: true,
 };
-
-// The complete request that saves this menu as it is
-function requestOf(menu: MenuItem): MenuRequest {
-  return {
-    key: menu.key,
-    label: menu.label,
-    path: menu.path,
-    type: menu.type,
-    parentId: menu.parentId,
-    icon: menu.icon,
-    sortOrder: menu.sortOrder,
-    isActive: menu.isActive,
-  };
-}
 
 function keysOf(menus: MenuItem[]): string[] {
   const keys: string[] = [];
