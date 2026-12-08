@@ -90,3 +90,61 @@ export interface PermissionInput {
   description: string | null;
   resourceCategory: string | null;
 }
+
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED';
+
+// A role as a user carries it
+export interface UserRoleRef {
+  id: string;
+  name: string;
+  displayName: string;
+}
+
+// A user, from GET /users and GET /users/{id}, and the answer to each user save
+export interface User {
+  id: string;
+  username: string; // lowercase, never changes
+  email: string; // lowercase
+  firstName: string;
+  lastName: string;
+  status: UserStatus;
+  roles: UserRoleRef[]; // A→Z by name
+  facilityScope: string | null;
+  lastLoginAt: string | null; // null until the user reaches the service after a browser login
+  createdAt: string;
+}
+
+// The Users list's filters and page; a missing or empty filter is not sent
+export interface UserFilters {
+  q?: string;
+  status?: UserStatus;
+  roleId?: string;
+  facilityScope?: string; // exact, case-sensitive
+  page: number;
+}
+
+export interface CreateUserRequest {
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  facilityScope?: string;
+  roleIds: string[]; // at least one; there is no password
+}
+
+// The answer to a create: not a whole user
+export interface CreatedUser {
+  id: string;
+  username: string;
+  email: string;
+  status: UserStatus;
+  roles: UserRoleRef[];
+}
+
+// The whole profile; a null facility scope clears it
+export interface UpdateUserRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  facilityScope: string | null;
+}

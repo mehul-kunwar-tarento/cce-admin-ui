@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { App } from '../../App';
@@ -36,9 +36,10 @@ describe('Header', () => {
     expect(
       await screen.findByText('Roles not available (no permission for /admin/v1/me)'),
     ).toBeInTheDocument();
-    // The username comes from the token
-    expect(screen.getByText('superadmin')).toBeInTheDocument();
-    expect(screen.queryByText(/SUPER_ADMIN/)).not.toBeInTheDocument();
+    // The username comes from the token. Only the header counts: the users list has these names too
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByText('superadmin')).toBeInTheDocument();
+    expect(header.queryByText(/SUPER_ADMIN/)).not.toBeInTheDocument();
     await expectShellStillWorks();
   });
 
@@ -47,7 +48,7 @@ describe('Header', () => {
     renderWithProviders(<App />, '/users');
 
     expect(await screen.findByText('Profile could not be loaded')).toBeInTheDocument();
-    expect(screen.getByText('superadmin')).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByText('superadmin')).toBeInTheDocument();
     await expectShellStillWorks();
   });
 

@@ -99,14 +99,18 @@ itself has no such path.
 | File | Does |
 |---|---|
 | `src/test/setup.ts` | Fakes `src/auth/keycloak.ts` for every test (token `test-token`, username `superadmin`, `login` and `logout` as mocks); starts MSW and fails any call a test did not plan for; resets answers, mocks and `sessionStorage` after each test |
-| `src/test/server.ts` | The MSW server. By default it answers the reads (`/me` as superadmin, the roles, a role's menus, the menu tree); saves are answered only when a test sets them up |
-| `src/test/handlers/<resource>.ts` | Answers per resource, written from the service's API reference, plus helpers for other answers (e.g. `meForbiddenByGateway()`, `roleNameTaken(name)`, `roleCreatedSyncFailed(id)`, `savingRoleMenus(roleId, start)`) |
+| `src/test/server.ts` | The MSW server. By default it answers the reads (`/me` as superadmin, the roles, a role's menus and permissions, the menu tree, the users); saves are answered only when a test sets them up |
+| `src/test/handlers/<resource>.ts` | Answers per resource, written from the service's API reference, plus helpers for other answers (e.g. `meForbiddenByGateway()`, `roleNameTaken(name)`, `roleCreatedSyncFailed(id)`, `savingRoleMenus(roleId, start)`, `savingUsers(start)`, `resetFailed()`) |
 | `src/test/renderWithProviders.tsx` | Draws a component inside the query cache (app settings, retries at once) and a data router (`createMemoryRouter`) at a given address; returns the router, so a test can read the address |
 | `src/test/renderHookWithProviders.tsx` | Runs a hook on its own inside the same query cache, for hook tests |
 | `src/test/recordRequests.ts` | Notes every request to a path (address and body) and lets the next handler answer, so a test can check what was sent, or that nothing was |
 
 A test changes an answer with `server.use(...)`; `keycloak.test.ts` tests the real login module
-with `vi.unmock`.
+with `vi.unmock`. MSW tries the newest handlers first, so a `recordRequests` handler must be in
+the same `server.use(...)` call as, and before, the handler that answers.
+
+Times are shown in the browser's time zone, so `vitest.config.ts` runs every test in UTC
+(`env: { TZ: 'UTC' }`); a test may switch `process.env.TZ` to check another zone.
 
 Each screen has at least a happy-path test and one error-code test, and forms are tested by
 typing and submitting.
@@ -115,6 +119,10 @@ typing and submitting.
 
 ESLint 9 with Vite's React + TypeScript rules, plus `no-ternary`: write an `if` block (or an early
 `return` in a component) instead of `a ? b : c`.
+
+One rule is switched off on one line, with its reason: `react-hooks/incompatible-library` on
+`useReactTable` (`UsersTable.tsx`). It warns that the React Compiler can't safely remember TanStack
+Table's results; this app doesn't use the React Compiler.
 
 ## 8. Troubleshooting
 

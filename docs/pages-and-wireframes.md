@@ -85,48 +85,72 @@ was built (or `npm run dev` started).
 - `PATCH /users/{id}/status`, `POST /users/{id}/reset-password` (row buttons)
 - `GET /me` (to know the caller's own row)
 
+Each part of the page loads on its own: the filters, the row message box and the table. If the
+roles can't be read, only the Role filter is affected; if `/me` fails, only the own-row check is.
+
 ### Wireframe
 ```
-Users                                                                  [ + New user ]
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│ Search [name or email ] [Search]  Status [All ▾]  Role [All ▾]                  │
-│ Facility scope (exact) [e.g. KE-002]                                            │
-├────────────┬──────────────────────┬──────────┬──────────┬──────────┬─────────────────┬──────────────────────────────────┤
-│ Username   │ Email                │ Status   │ Roles    │ Facility │ Last login      │                                  │
-├────────────┼──────────────────────┼──────────┼──────────┼──────────┼─────────────────┼──────────────────────────────────┤
-│ superadmin │ superadmin@cce.local │ ACTIVE   │ SUPER_.. │ —        │ 2 Dec 2026, 10:05│ [View] [Deactivate ⓘ] [Reset password] │
-│ alice      │ alice@example.org    │ ACTIVE   │ DOCTOR   │ KE-002   │ Not recorded    │ [View] [Deactivate]   [Reset password] │
-│ bob        │ bob@example.org      │ INACTIVE │ NURSE    │ —        │ Not recorded    │ [View] [Activate]     [Reset password ⓘ] │
-└────────────┴──────────────────────┴──────────┴──────────┴──────────┴─────────────────┴──────────────────────────────────┘
+Users
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Search [name, username or email]  Status [All ▾]  Role [All roles ▾]                        │
+│ Facility scope (exact) [e.g. KE-002]  [Search]                                              │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+alice deactivated.                                       ← the last row button's message
+┌────────────┬──────────────────────┬──────────┬──────────────┬──────────┬───────────────────┬──────────────────────────────┐
+│ Username   │ Email                │ Status   │ Roles        │ Facility │ Last login        │                              │
+├────────────┼──────────────────────┼──────────┼──────────────┼──────────┼───────────────────┼──────────────────────────────┤
+│ alice      │ alice@example.org    │ INACTIVE │ DOCTOR, NURSE│ KE-002   │ 30 Nov 2026, 02:48│ [Activate] [Reset password ⓘ]│
+│ bob        │ bob@example.org      │ ACTIVE   │ NURSE        │ —        │ Not recorded      │ [Deactivate] [Reset password]│
+│ superadmin │ superadmin@cce.local │ ACTIVE   │ SUPER_ADMIN  │ —        │ 2 Dec 2026, 10:05 │ [Deactivate ⓘ] [Reset password]│
+└────────────┴──────────────────────┴──────────┴──────────────┴──────────┴───────────────────┴──────────────────────────────┘
                                                                    ‹ Prev  Page 1 of 1  Next ›
+```
+The table scrolls sideways inside its own box when it is wider than the page (e.g. long role
+names), so the sidebar never covers a column. Rows are sorted by username (the server's order).
+
+A **View** button on each row and a **+ New user** button above the list come with the user page
+(§5) and the New user page (§4).
+
+```
 ```
 
 ### Filters
 | Filter | Sent as | Applies |
 |---|---|---|
-| Search | `q` (contains, in username, first and last name, email) | on Enter or Search |
-| Status | `status` | when picked |
-| Role | `roleId` (every role is listed) | when picked |
-| Facility scope (exact) | `facilityScope`, trimmed; left out when empty | on Enter or Search |
+| Search | `q` (contains, in username, first and last name, email; capitals ignored), trimmed; left out when empty | on Enter or Search |
+| Status | `status`: All, ACTIVE, INACTIVE, LOCKED | when picked |
+| Role | `roleId` (every role is listed, read page by page). If the roles can't be read, the box is greyed out and its tooltip says why; the other filters still work | when picked |
+| Facility scope (exact) | `facilityScope`, trimmed; left out when empty (an empty value would match nobody) | on Enter or Search |
 
-Any filter change goes back to page 1. Filters and page are kept in the address. No match:
-"No users match these filters."
+"Trimmed" removes spaces, tabs and line breaks at both ends, the way the server trims (not other
+Unicode spaces). Each apply sends every box as it is, so text typed but not applied yet goes too.
+Any filter change goes back to page 1. Filters and page are kept in the address
+(`/users?status=ACTIVE&page=2`; page 1 is not written), so refresh and Back keep them; after Back
+the boxes show the filters of that address. An unknown status in the address counts as All. No
+match: "No users match these filters."
 
 ### Last login
 A time such as `2 Dec 2026, 11:20` in the browser's time zone, the full time on hover. Empty
 (`null`) shows grey "Not recorded", with the tooltip "Recorded only when the user signs in and
 reaches the admin service. Users of other consoles show this until those consoles call the admin
-service." It is the most recent login, including the current one.
+service." It is the most recent login, including the current one. It stays on one line.
 
 ### Row buttons
 | Button | When | Does |
 |---|---|---|
-| View | always | opens `/users/:id` |
-| Deactivate | ACTIVE | asks "Deactivate <username>? They will be logged out of every console and cannot log in until activated again." then `PATCH {status:"INACTIVE"}`. Disabled on the caller's own row: "You can't change your own status." |
-| Activate | INACTIVE or LOCKED | `PATCH {status:"ACTIVE"}`, no question |
-| Reset password | ACTIVE (otherwise disabled: "Activate the user first.") | `POST …/reset-password`; 204 → "Password reset email sent to <email>." |
+| Deactivate | ACTIVE | asks "Deactivate <username>? They will be logged out of every console and cannot log in until activated again." (Cancel has the focus) then `PATCH {status:"INACTIVE"}` → "<username> deactivated.". Disabled on the caller's own row (known from `GET /me`), tooltip "You can't change your own status." If `/me` failed, it stays enabled and the server's 400 shows |
+| Activate | INACTIVE or LOCKED | `PATCH {status:"ACTIVE"}`, no question → "<username> activated." |
+| Reset password | ACTIVE (otherwise disabled, tooltip "Activate the user first.") | `POST …/reset-password`; 204 → "Password reset email sent to <email>." The email arrives from Keycloak (locally in Mailpit, `http://localhost:8025`) |
 
-Row messages show in a box above the table, naming the user.
+While a button waits it shows "Activating…", "Deactivating…" or "Sending…"; each row waits on its
+own. When the server answers, the list is read again, so the row shows the new status.
+
+Row messages show in one box above the table. A success is a green line. A failure starts with
+"<username>:" and then shows the server's message: a 502 in the amber `SyncFailedBanner`
+**without a button** (nothing was changed, or only Keycloak was; nothing to retry from here),
+anything else (e.g. the server's "You can't change your own status. Ask another administrator.")
+in red. The tooltips on disabled buttons sit on a wrapper, because a disabled button ignores the
+mouse in some browsers.
 
 ---
 

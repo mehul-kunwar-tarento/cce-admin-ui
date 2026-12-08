@@ -8,5 +8,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Times are shown in the browser's time zone; tests fix it, so they read the same everywhere
+    env: { TZ: 'UTC' },
   },
 });

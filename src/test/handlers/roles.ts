@@ -30,7 +30,7 @@ export const ROLES: Role[] = [DOCTOR, NURSE, PHARMACIST, SUPER_ADMIN_ROLE];
 // The id the fake service gives a newly created role
 export const NEW_ROLE_ID = 'c6f0a2e4-b8d1-4f3a-a5c7-9e1b3d5f7a46';
 
-function numberParam(url: URL, name: string, fallback: number): number {
+export function numberParam(url: URL, name: string, fallback: number): number {
   const value = url.searchParams.get(name);
   if (value === null) {
     return fallback;
