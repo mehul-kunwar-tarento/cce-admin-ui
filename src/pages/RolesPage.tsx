@@ -6,6 +6,7 @@ import { Pagination } from '../components/shared/Pagination';
 import { QueryState } from '../components/shared/QueryState';
 import { SyncFailedBanner } from '../components/shared/SyncFailedBanner';
 import { useRoles } from '../hooks/useRoles';
+import { pageFromAddress } from './pageFromAddress';
 
 export function RolesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -66,15 +67,6 @@ function DeleteNotice() {
     );
   }
   return null;
-}
-
-// ?page=2 → 2; missing or not a whole number from 1 up → the first page
-function pageFromAddress(searchParams: URLSearchParams): number {
-  const page = Number(searchParams.get('page'));
-  if (Number.isInteger(page) && page >= 1) {
-    return page;
-  }
-  return 1;
 }
 
 function RolesTable({ roles }: { roles: Role[] }) {

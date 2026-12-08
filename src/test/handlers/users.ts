@@ -550,3 +550,24 @@ export const RESET_502 =
 export function resetFailed() {
   return refusal('post', `${USER_PATH}/reset-password`, 502, 'KEYCLOAK_SYNC_FAILED', RESET_502);
 }
+
+// The given number of users, user_001 and on, for paging; all ACTIVE nurses, never logged in
+export function manyUsers(count: number): User[] {
+  const users: User[] = [];
+  for (let i = 1; i <= count; i++) {
+    const number = String(i).padStart(3, '0');
+    users.push({
+      id: `00000000-0000-4000-8000-000000000${number}`,
+      username: `user_${number}`,
+      email: `user_${number}@cce.local`,
+      firstName: 'User',
+      lastName: number,
+      status: 'ACTIVE',
+      roles: [roleRef(NURSE)],
+      facilityScope: null,
+      lastLoginAt: null,
+      createdAt: '2026-12-01T08:00:00.000000Z',
+    });
+  }
+  return users;
+}
