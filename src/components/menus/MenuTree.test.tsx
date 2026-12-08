@@ -1,89 +1,23 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import type { RequestHandler } from 'msw';
 import { describe, expect, test } from 'vitest';
 import { updateMenu } from '../../api/menus';
-import type { MenuItem } from '../../api/types';
-import { MenusPage } from '../../pages/MenusPage';
 import { gatewayForbidden } from '../../test/handlers/answers';
+import { SEED_COMPLIANCE, SEED_EVENTS, SEED_EXPORTS, SEED_MENUS } from '../../test/handlers/menus';
 import {
-  savingMenus,
-  SEED_COMPLIANCE,
-  SEED_EVENTS,
-  SEED_EXPORTS,
-  SEED_MENUS,
-} from '../../test/handlers/menus';
+  button,
+  cellOf,
+  labelsInOrder,
+  openMenus,
+  rowOf,
+  seedWith,
+} from '../../test/menuPage';
 import { recordRequests } from '../../test/recordRequests';
-import { renderWithProviders } from '../../test/renderWithProviders';
 import { server } from '../../test/server';
 import { requestOf } from './menuItems';
 
 const EXPORTS_QUESTION =
   'Deactivate Exports? It disappears from the insights-ui sidebar of every role that has it. Role settings are kept; you can activate it again.';
-
-// The seed with one menu replaced
-function seedWith(changed: MenuItem): MenuItem[] {
-  const menus: MenuItem[] = [];
-  for (const menu of SEED_MENUS) {
-    if (menu.id === changed.id) {
-      menus.push(changed);
-    } else {
-      menus.push(menu);
-    }
-  }
-  return menus;
-}
-
-// The catalog page over menus whose saves really happen. A recorder must come before the
-// handlers that answer, so it is passed in here.
-async function openMenus(menus: MenuItem[], recorder?: RequestHandler) {
-  const handlers: RequestHandler[] = [];
-  if (recorder !== undefined) {
-    handlers.push(recorder);
-  }
-  server.use(...handlers, ...savingMenus(menus));
-  const user = userEvent.setup();
-  renderWithProviders(<MenusPage />, '/menus');
-  expect(await screen.findByRole('table')).toBeInTheDocument();
-  return user;
-}
-
-// The label a row starts with (a DETAIL's cell may also hold the "hidden while" note)
-function labelOf(row: HTMLElement): string {
-  return within(row).getAllByRole('cell')[0].firstChild?.textContent ?? '';
-}
-
-function bodyRows(): HTMLElement[] {
-  const rows = screen.getAllByRole('row');
-  return rows.slice(1);
-}
-
-function labelsInOrder(): string[] {
-  const labels: string[] = [];
-  for (const row of bodyRows()) {
-    labels.push(labelOf(row));
-  }
-  return labels;
-}
-
-function rowOf(label: string): HTMLElement {
-  for (const row of bodyRows()) {
-    if (labelOf(row) === label) {
-      return row;
-    }
-  }
-  throw new Error(`No row ${label}`);
-}
-
-// Columns: label, key, path, icon, type, order, active
-function cellOf(label: string, column: number): string {
-  return within(rowOf(label)).getAllByRole('cell')[column].textContent ?? '';
-}
-
-function button(name: string) {
-  return screen.getByRole('button', { name: name });
-}
 
 describe('MenuTree', () => {
   test('tree with details and inactive', async () => {
@@ -121,7 +55,7 @@ describe('MenuTree', () => {
 
   test('deactivate with confirm', async () => {
     const recorded = recordRequests('put', '*/admin/v1/menus/:id');
-    const user = await openMenus(SEED_MENUS, recorded.handler);
+    const { user } = await openMenus(SEED_MENUS, [recorded.handler]);
 
     await user.click(button('Deactivate Exports'));
 
@@ -142,7 +76,7 @@ describe('MenuTree', () => {
 
   test('cancel sends nothing', async () => {
     const recorded = recordRequests('put', '*/admin/v1/menus/:id');
-    const user = await openMenus(SEED_MENUS, recorded.handler);
+    const { user } = await openMenus(SEED_MENUS, [recorded.handler]);
 
     await user.click(button('Deactivate Exports'));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
@@ -155,7 +89,7 @@ describe('MenuTree', () => {
   test('activate', async () => {
     const recorded = recordRequests('put', '*/admin/v1/menus/:id');
     const inactiveExports = { ...SEED_EXPORTS, isActive: false };
-    const user = await openMenus(seedWith(inactiveExports), recorded.handler);
+    const { user } = await openMenus(seedWith(inactiveExports), [recorded.handler]);
 
     await user.click(button('Activate Exports'));
 
@@ -167,7 +101,7 @@ describe('MenuTree', () => {
   });
 
   test('a NAV with DETAILs is asked with its DETAILs', async () => {
-    const user = await openMenus(SEED_MENUS);
+    const { user } = await openMenus(SEED_MENUS);
 
     await user.click(button('Deactivate Compliance'));
 
@@ -178,7 +112,7 @@ describe('MenuTree', () => {
 
   test('reads the menu again before sending', async () => {
     const recorded = recordRequests('put', '*/admin/v1/menus/:id');
-    const user = await openMenus(SEED_MENUS, recorded.handler);
+    const { user } = await openMenus(SEED_MENUS, [recorded.handler]);
     // Another admin renames Exports after this page has loaded
     const renamed = { ...requestOf(SEED_EXPORTS), label: 'Data exports' };
     await updateMenu(SEED_EXPORTS.id, renamed);
@@ -200,7 +134,7 @@ describe('MenuTree', () => {
   });
 
   test('refused save shown above the table', async () => {
-    const user = await openMenus(SEED_MENUS);
+    const { user } = await openMenus(SEED_MENUS);
     server.use(
       http.put('*/admin/v1/menus/:id', () => {
         return gatewayForbidden();

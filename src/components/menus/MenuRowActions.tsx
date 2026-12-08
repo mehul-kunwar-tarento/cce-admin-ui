@@ -6,13 +6,17 @@ import { SECONDARY_BUTTON } from '../shared/formStyles';
 import { findInTree, requestOf } from './menuItems';
 import type { MenuNote } from './MenuNoteBox';
 
+const CLOSE_FORM_TIP = 'Close the form first';
+
 interface MenuRowActionsProps {
   menu: MenuItem; // as drawn; read again from the server before anything is sent
+  isOpenInForm: boolean; // saving the form would undo a (de)activation made meanwhile
+  onEdit: () => void;
   onNote: (note: MenuNote) => void;
 }
 
-// A row's Deactivate / Activate: the whole menu is sent with only isActive changed
-export function MenuRowActions({ menu, onNote }: MenuRowActionsProps) {
+// A row's Edit, and Deactivate / Activate: the whole menu is sent with only isActive changed
+export function MenuRowActions({ menu, isOpenInForm, onEdit, onNote }: MenuRowActionsProps) {
   const menuTree = useMenuTree();
   const updateMenu = useUpdateMenu();
   const [asking, setAsking] = useState(false);
@@ -52,36 +56,31 @@ export function MenuRowActions({ menu, onNote }: MenuRowActionsProps) {
     return found;
   }
 
-  if (!menu.isActive) {
-    let label = 'Activate';
-    if (busy) {
-      label = 'Activating…';
-    }
-    return (
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => setActive(true)}
-          disabled={busy}
-          aria-label={`Activate ${menu.label}`}
-          className={SECONDARY_BUTTON}
-        >
-          {label}
-        </button>
-      </div>
-    );
+  let tip: string | undefined = undefined;
+  if (isOpenInForm) {
+    tip = CLOSE_FORM_TIP;
   }
   return (
-    <div className="flex justify-end">
+    <div className="flex justify-end gap-2 whitespace-nowrap">
       <button
         type="button"
-        onClick={() => setAsking(true)}
-        disabled={busy}
-        aria-label={`Deactivate ${menu.label}`}
+        onClick={onEdit}
+        disabled={isOpenInForm}
+        aria-label={`Edit ${menu.label}`}
         className={SECONDARY_BUTTON}
       >
-        Deactivate
+        Edit
       </button>
+      {/* The tooltip is on the wrapper: a disabled button ignores the mouse in some browsers */}
+      <span title={tip}>
+        <ActiveButton
+          menu={menu}
+          busy={busy}
+          disabled={isOpenInForm || busy}
+          onDeactivate={() => setAsking(true)}
+          onActivate={() => setActive(true)}
+        />
+      </span>
       <DeactivateQuestion
         show={asking}
         menu={menu}
@@ -90,6 +89,46 @@ export function MenuRowActions({ menu, onNote }: MenuRowActionsProps) {
         onCancel={() => setAsking(false)}
       />
     </div>
+  );
+}
+
+interface ActiveButtonProps {
+  menu: MenuItem;
+  busy: boolean;
+  disabled: boolean;
+  onDeactivate: () => void;
+  onActivate: () => void;
+}
+
+// Active → Deactivate (asks first); inactive → Activate (asks nothing)
+function ActiveButton({ menu, busy, disabled, onDeactivate, onActivate }: ActiveButtonProps) {
+  if (!menu.isActive) {
+    let label = 'Activate';
+    if (busy) {
+      label = 'Activating…';
+    }
+    return (
+      <button
+        type="button"
+        onClick={onActivate}
+        disabled={disabled}
+        aria-label={`Activate ${menu.label}`}
+        className={SECONDARY_BUTTON}
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onDeactivate}
+      disabled={disabled}
+      aria-label={`Deactivate ${menu.label}`}
+      className={SECONDARY_BUTTON}
+    >
+      Deactivate
+    </button>
   );
 }
 
