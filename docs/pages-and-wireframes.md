@@ -43,7 +43,7 @@ Rules that hold on every screen:
 - The sidebar is the same for every user and needs no API call. The open screen's link is highlighted.
 - `/` and any unknown address go to `/users`.
 - Header from `/me`: `username · ROLE_A, ROLE_B`; a user with no roles shows `username · no roles`. While `/me` is loading, the username from the token.
-- `/me` refused by the gateway (403): the username from the token and "Roles not available (no permission for /admin/v1/me)". Any other failure: the username from the token and "Profile could not be loaded". The rest of the app works either way. A role saved before `GET /admin/v1/me/**` became the default may lack it; give it that row on its Permissions tab.
+- `/me` refused (403): the username from the token and "Roles not available: " followed by the refusal's own words. From the gateway, "Access denied: Insufficient permissions" (the role has no GET row for `/admin/v1/me`); from the admin service, "Your account is not active. Ask an administrator to activate it." (the user is INACTIVE or LOCKED). Any other failure: the username from the token and "Profile could not be loaded". The rest of the app works either way. A role saved before `GET /admin/v1/me/**` became the default may lack it; give it that row on its Permissions tab.
 - Sign out ends the Keycloak session.
 
 ---

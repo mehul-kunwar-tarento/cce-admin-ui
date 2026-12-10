@@ -2,9 +2,10 @@ import { ApiError } from '../../api/client';
 import { getUsername, logout } from '../../auth/keycloak';
 import { useMe } from '../../hooks/useMe';
 
+// A 403 comes from the gateway (no rule for /me) or from the service (account not active), so its own words say which
 function problemNote(error: Error): string {
   if (error instanceof ApiError && error.code === 'FORBIDDEN') {
-    return 'Roles not available (no permission for /admin/v1/me)';
+    return `Roles not available: ${error.message}`;
   }
   return 'Profile could not be loaded';
 }

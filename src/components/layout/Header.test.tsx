@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { App } from '../../App';
 import { logout } from '../../auth/keycloak';
-import { meForbiddenByGateway, meNetworkError } from '../../test/handlers/me';
+import { meForbiddenByGateway, meNetworkError, meNotActive } from '../../test/handlers/me';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { server } from '../../test/server';
 import { Header } from './Header';
@@ -34,13 +34,26 @@ describe('Header', () => {
     renderWithProviders(<App />, '/users');
 
     expect(
-      await screen.findByText('Roles not available (no permission for /admin/v1/me)'),
+      await screen.findByText('Roles not available: Access denied: Insufficient permissions'),
     ).toBeInTheDocument();
     // The username comes from the token. Only the header counts: the users list has these names too
     const header = within(screen.getByRole('banner'));
     expect(header.getByText('superadmin')).toBeInTheDocument();
     expect(header.queryByText(/SUPER_ADMIN/)).not.toBeInTheDocument();
     await expectShellStillWorks();
+  });
+
+  test('not active on /me', async () => {
+    server.use(meNotActive());
+    renderWithProviders(<App />, '/users');
+
+    expect(
+      await screen.findByText(
+        'Roles not available: Your account is not active. Ask an administrator to activate it.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/no permission for/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByText('superadmin')).toBeInTheDocument();
   });
 
   test('network error on /me', async () => {
