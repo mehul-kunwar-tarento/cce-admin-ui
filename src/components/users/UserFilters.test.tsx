@@ -170,10 +170,12 @@ describe('UserFilters', () => {
     await openUsers('/users');
 
     await waitFor(() => expect(roleBox()).toBeDisabled());
-    expect(roleBox()).toHaveAttribute(
-      'title',
-      'Roles could not be loaded: Access denied: Insufficient permissions',
+    expect(roleBox()).toHaveAccessibleDescription(
+      "Roles can't be listed: Access denied: Insufficient permissions",
     );
+    expect(
+      screen.getByText("Roles can't be listed: Access denied: Insufficient permissions"),
+    ).toBeVisible();
     expect(await screen.findByText('alice')).toBeInTheDocument();
     expect(statusBox()).toBeEnabled();
   });

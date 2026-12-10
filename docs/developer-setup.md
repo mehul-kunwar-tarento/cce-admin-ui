@@ -135,3 +135,5 @@ Table's results; this app doesn't use the React Compiler.
 | `npm run dev`: "Port 3002 is already in use" | Another process holds 3002 |
 | Creating a role or saving permissions shows "Gateway not reachable" | The service's `GATEWAY_BASE_URL` does not point at the running gateway |
 | Reset password shows a 502 | Mailpit is not running, or Keycloak's mail settings were not added |
+| Keycloak says "Restart login cookie not found" | Two Keycloak login pages were open in the same window, or the login form was left open too long. Close that window's tabs and log in from one fresh tab |
+| The set-password link from Mailpit says "You are already authenticated as different user" | The window is logged in as someone else (e.g. the admin). Open the link in a private window |

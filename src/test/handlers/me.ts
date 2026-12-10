@@ -28,6 +28,21 @@ export function meForbiddenByGateway() {
   });
 }
 
+// The admin service's answer when the caller's account is INACTIVE or LOCKED (the gateway let the call through)
+export function meNotActive() {
+  return http.get('*/admin/v1/me', () => {
+    return HttpResponse.json(
+      {
+        error: {
+          code: 'FORBIDDEN',
+          message: 'Your account is not active. Ask an administrator to activate it.',
+        },
+      },
+      { status: 403 },
+    );
+  });
+}
+
 // No answer at all, as when the gateway is not running
 export function meNetworkError() {
   return http.get('*/admin/v1/me', () => {
