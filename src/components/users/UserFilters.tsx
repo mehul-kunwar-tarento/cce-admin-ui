@@ -5,6 +5,9 @@ import { useAllRoles } from '../../hooks/useRoles';
 import { trimLikeServer } from '../../schemas/serverText';
 import { INPUT, LABEL, SECONDARY_BUTTON } from '../shared/formStyles';
 
+// Grey while locked, so a dropdown that can't be used doesn't look like one that can
+const LOCKABLE_INPUT = `${INPUT} disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500`;
+
 interface UserFiltersProps {
   filters: Filters; // what applies now, from the address
   onApply: (filters: Filters) => void;
@@ -45,7 +48,7 @@ export function UserFilters({ filters, onApply }: UserFiltersProps) {
     <form
       onSubmit={submit}
       aria-label="Filter users"
-      className="flex flex-wrap items-end gap-4 rounded-md border border-gray-200 bg-white p-4"
+      className="flex flex-wrap items-start gap-4 rounded-md border border-gray-200 bg-white p-4"
     >
       <div className="w-60">
         <label htmlFor="user-search" className={LABEL}>
@@ -85,12 +88,13 @@ export function UserFilters({ filters, onApply }: UserFiltersProps) {
           value={filters.roleId ?? ''}
           onChange={pickRole}
           disabled={roles.isError}
-          title={rolesTip(roles.error)}
-          className={INPUT}
+          aria-describedby={rolesNoteId(roles.error)}
+          className={LOCKABLE_INPUT}
         >
           <option value="">All roles</option>
           <RoleOptions roles={roles.data} />
         </select>
+        <RolesNote error={roles.error} />
       </div>
       <div className="w-48">
         <label htmlFor="user-facility" className={LABEL}>
@@ -105,7 +109,7 @@ export function UserFilters({ filters, onApply }: UserFiltersProps) {
           className={INPUT}
         />
       </div>
-      <button type="submit" className={SECONDARY_BUTTON}>
+      <button type="submit" className={`mt-6 ${SECONDARY_BUTTON}`}>
         Search
       </button>
     </form>
@@ -144,10 +148,23 @@ function statusOrAll(value: string): UserStatus | undefined {
   return value as UserStatus;
 }
 
-// A caller who may list users but not roles still gets the other filters
-function rolesTip(error: Error | null): string | undefined {
+const ROLES_NOTE_ID = 'user-role-note';
+
+// A caller who may list users but not roles still gets the other filters; this says why Role is locked
+function RolesNote({ error }: { error: Error | null }) {
+  if (error === null) {
+    return null;
+  }
+  return (
+    <p id={ROLES_NOTE_ID} className="mt-1 text-xs text-gray-500">
+      Roles can't be listed: {error.message}
+    </p>
+  );
+}
+
+function rolesNoteId(error: Error | null): string | undefined {
   if (error === null) {
     return undefined;
   }
-  return `Roles could not be loaded: ${error.message}`;
+  return ROLES_NOTE_ID;
 }

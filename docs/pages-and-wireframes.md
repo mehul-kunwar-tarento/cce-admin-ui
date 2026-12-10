@@ -86,7 +86,9 @@ was built (or `npm run dev` started).
 - `GET /me` (to know the caller's own row)
 
 Each part of the page loads on its own: the filters, the row message box and the table. If the
-roles can't be read, only the Role filter is affected; if `/me` fails, only the own-row check is.
+roles can't be read, only the Role filter is affected: it is greyed out, with `Roles can't be listed:
+<server message>` under it, while Search, Status and Facility keep working; if `/me` fails, only the
+own-row check is.
 
 ### Wireframe
 ```
